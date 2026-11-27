@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#38bdf8" />
+  <title>MILO J | Fan Platform — Discografía, Historias & Noticias</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon-snoopy-111.svg" />
+  <meta name="description" content="Plataforma estética azul y blanca para fans de Milo J: discografía completa, historias detrás de cada tema, noticias y reproductor interactivo." />
+
+  <!-- Tipografías -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Permanent+Marker&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Estilos -->
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/cursor.css" />
+  <link rel="stylesheet" href="css/neumorphic-player.css" />
+  <link rel="stylesheet" href="css/karaoke-flip.css" />
+</head>
+<body>
+
+  <!-- ==================================================================
+       PANTALLA DE INTRO / PORTADA ANIMADA (pantalla completa)
+       ================================================================== -->
+  <div id="introScreen">
+    <div class="intro-bg-anim"></div>
+    <div class="intro-particles" id="introParticles"></div>
+    <div class="intro-stars" id="introStars"></div>
+
+    <!-- Pegatinas flotantes en la portada -->
+    <div class="intro-sticker sticker-float-1" aria-hidden="true">★ 111</div>
+    <div class="intro-sticker sticker-float-2" aria-hidden="true">🌙 166</div>
+
+    <!-- Contenido central con Título y Corona (Imagen 5) -->
+    <div class="intro-title-wrap">
+      <div class="intro-eyebrow">🎵 Fanbase Oficial · Morón, Argentina</div>
+      <div class="intro-crown-logo">
+        <img src="assets/images/milo-crown-logo.svg" alt="Milo J Corona" class="intro-crown-svg" />
+      </div>
+      <span class="intro-deco-line"></span>
+      <div class="intro-subtitle">166 · 111 · En Dormir Sin Madrid · 511 · Inicios</div>
+    </div>
+
+    <!-- Botones de entrada -->
+    <div class="intro-buttons">
+      <button class="btn-intro-enter" id="btnEnterSite">
+        <span>🎧</span>
+        <span>Entra si eres fan de Milo J</span>
+      </button>
+      <button class="btn-intro-explore" id="btnExploreQuick">
+        Explorar directo →
+      </button>
+    </div>
+
+    <div class="intro-scroll-hint">
+      <span>▼</span>
+      <span>Toca para entrar</span>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       APLICACIÓN PRINCIPAL (oculta hasta pasar intro)
+       ================================================================== -->
+  <div id="appWrapper">
+
+    <!-- PEGATINAS DECORATIVAS ESTILO IMAGEN 3 & 4 -->
+    <div class="site-stickers-layer" aria-hidden="true">
+      <div class="milo-sticker st-111">111</div>
+      <div class="milo-sticker st-star-mario">⭐</div>
+      <div class="milo-sticker st-moon">🌕</div>
+      <div class="milo-sticker st-166">166 DELUXE</div>
+      <div class="milo-sticker st-doodle-star">✦</div>
+      <div class="milo-sticker st-love">I ❤️ Milo J</div>
+      <div class="milo-sticker st-exceso">EXCESO DE OBSESIÓN POR Milo J</div>
+      <div class="milo-sticker st-mj8">MJ8</div>
+      <div class="milo-sticker st-snoopy"><img src="assets/images/favicon-snoopy-111.svg" alt="" width="44" height="44" /></div>
+    </div>
+
+    <!-- HEADER / NAVEGACIÓN -->
+    <header class="app-header">
+      <div class="header-top-bar">
+        <a class="brand-logo" id="btnBackToIntroLogo" href="#portada" title="Volver a la portada de inicio" aria-label="Volver a la portada de Milo J">
+          <img src="assets/images/milo-crown-logo.svg" alt="MILO J" class="header-crown-img" />
+          <span class="brand-pill">166 MORÓN</span>
+        </a>
+        <div class="header-right-controls">
+          <button class="btn-back-intro" id="btnBackToIntro" title="Volver a la portada animada">
+            🏠 Portada
+          </button>
+          <button class="btn-icon-round" id="btnToggleSound" title="Activar / Silenciar efectos de clic" aria-label="Sonido UI">
+            <span id="soundIconMain">🔊</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de 4 pestañas independientes (sin Karaoke) -->
+      <nav class="spa-tab-nav" aria-label="Secciones del sitio">
+        <button class="tab-btn active" data-tab="canciones">
+          <span class="tab-emoji">🎵</span> Canciones
+        </button>
+        <button class="tab-btn" data-tab="albumes">
+          <span class="tab-emoji">💿</span> Álbumes
+        </button>
+        <button class="tab-btn" data-tab="historias">
+          <span class="tab-emoji">📖</span> Historias
+        </button>
+        <button class="tab-btn" data-tab="noticias">
+          <span class="tab-emoji">📰</span> Noticias
+        </button>
+      </nav>
+    </header>
+
+    <!-- CONTENIDO POR PESTAÑAS -->
+    <main class="spa-views-wrapper">
+
+      <!-- ============================================================
+           PESTAÑA 1: CANCIONES
+           ============================================================ -->
+      <section class="spa-view active" id="view-canciones">
+        <div class="songs-stage">
+
+          <!-- Banner limpio con dibujo Snatch (Imagen 6) y tipografía centrada -->
+          <div class="songs-hero-art">
+            <div class="hero-drawing-box">
+              <img
+                src="assets/images/milo-snatch.jpg"
+                alt="Milo J Snatch"
+                class="hero-snatch-img"
+                onerror="this.onerror=null; this.src='assets/images/milo-snatch.svg';"
+              />
+            </div>
+
+            <div class="songs-hero-content">
+              <span class="songs-hero-tag">✦ DISCOGRAFÍA COMPLETA ✦</span>
+              <h1 class="songs-hero-title">MILO J</h1>
+              <div class="songs-hero-subtitle-graffiti">Canciones &amp; Letras</div>
+              <p class="songs-hero-sub">Desde Morón para el mundo · 2021 → 2024</p>
+            </div>
+          </div>
+
+          <!-- Panel con fondo de foto de Milo J (Imagen 3) y lista translúcida -->
+          <div class="songs-panel">
+            <div class="songs-panel-bg" aria-hidden="true"></div>
+
+            <div class="songs-panel-inner">
+              <!-- Buscador -->
+              <div class="search-bar-wrap">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                </svg>
+                <input
+                  type="text"
+                  id="songSearch"
+                  class="search-input"
+                  placeholder="Buscar: 'Rara Vez', 'M.A.I', 'Morón', '166'..."
+                  autocomplete="off"
+                />
+              </div>
+
+              <!-- Era Chips -->
+              <div class="era-chips" id="eraChips">
+                <button class="era-chip active" data-filter="all">Todas</button>
+                <button class="era-chip" data-filter="166">166 (2024)</button>
+                <button class="era-chip" data-filter="111">111 (2023)</button>
+                <button class="era-chip" data-filter="madrid">En Dormir Sin Madrid</button>
+                <button class="era-chip" data-filter="511">EP 511</button>
+                <button class="era-chip" data-filter="inicios">Inicios (2021-2022)</button>
+              </div>
+
+              <!-- Contador y lista -->
+              <div class="catalog-count-bar">
+                <span id="catalogCount">Cargando...</span>
+                <span>Toca cualquier tema para escuchar 🎧</span>
+              </div>
+
+              <div class="track-list" id="trackList">
+                <!-- Generado por JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botón flotante shuffle circular celeste -->
+        <button class="btn-shuffle-float" id="btnShuffle" title="Reproducción aleatoria" aria-label="Modo aleatorio">
+          🔀
+        </button>
+      </section>
+
+      <!-- ============================================================
+           PESTAÑA 2: ÁLBUMES
+           ============================================================ -->
+      <section class="spa-view" id="view-albumes">
+        <div class="albums-header">
+          <div class="section-sticker-badge">✦ 111 · 166 · 511 ✦</div>
+          <h2>Discografía Oficial</h2>
+          <p>5 eras musicales de Milo J con sus portadas originales</p>
+        </div>
+
+        <div class="albums-grid" id="albumsGrid">
+
+          <article class="album-card">
+            <div class="album-cover">
+              <img
+                src="assets/covers/album-166.jpg"
+                alt="Portada álbum 166"
+                loading="lazy"
+                onerror="this.onerror=null; this.src='assets/covers/vitalicio.jpg';"
+              />
+            </div>
+            <div class="album-info">
+              <span class="album-era-tag">Álbum • 2024</span>
+              <h3>166</h3>
+              <p>El segundo álbum de estudio, homenaje a la línea 166 de Morón. Himnos como <em>Vitalicio</em>, <em>Niño</em> y <em>Antes de los 20</em>.</p>
+              <button class="btn-play-album" data-album="166">▶ Reproducir 166</button>
+            </div>
+          </article>
+
+          <article class="album-card">
+            <div class="album-cover">
+              <img
+                src="assets/covers/album-111.jpg"
+                alt="Portada álbum 111"
+                loading="lazy"
+                onerror="this.onerror=null; this.src='assets/covers/mai.jpg';"
+              />
+            </div>
+            <div class="album-info">
+              <span class="album-era-tag">Álbum Debut • 2023</span>
+              <h3>111</h3>
+              <p>El debut que lo consagró mundialmente. Incluye <em>M.A.I</em> y <em>Una Bala</em> (ft. Peso Pluma).</p>
+              <button class="btn-play-album" data-album="111">▶ Reproducir 111</button>
+            </div>
+          </article>
+
+          <article class="album-card">
+            <div class="album-cover">
+              <img
+                src="assets/covers/album-madrid.jpg"
+                alt="En Dormir Sin Madrid"
+                loading="lazy"
+                onerror="this.onerror=null; this.src='assets/covers/bzrp-57.jpg';"
+              />
+            </div>
+            <div class="album-info">
+              <span class="album-era-tag">EP con Bizarrap • 2023</span>
+              <h3>En Dormir Sin Madrid</h3>
+              <p>5 temas grabados en España junto a Bizarrap. La histórica Sesión #57 que sacudió el mundo del rap en español.</p>
+              <button class="btn-play-album" data-album="madrid">▶ Reproducir EP Madrid</button>
+            </div>
+          </article>
+
+          <article class="album-card">
+            <div class="album-cover">
+              <img
+                src="assets/covers/album-511.jpg"
+                alt="EP 511"
+                loading="lazy"
+                onerror="this.onerror=null; this.src='assets/covers/carencias-de-cordura.jpg';"
+              />
+            </div>
+            <div class="album-info">
+              <span class="album-era-tag">EP • 2023</span>
+              <h3>511</h3>
+              <p>Madurez lírica en el R&amp;B y rap melódico. Incluye <em>Carencias de Cordura</em> ft. Yami Safdie.</p>
+              <button class="btn-play-album" data-album="511">▶ Reproducir 511</button>
+            </div>
+          </article>
+
+          <article class="album-card">
+            <div class="album-cover">
+              <img
+                src="assets/covers/album-inicios.jpg"
+                alt="Inicios de Milo J"
+                loading="lazy"
+                onerror="this.onerror=null; this.src='assets/covers/milagrosa.jpg';"
+              />
+            </div>
+            <div class="album-info">
+              <span class="album-era-tag">Sencillos Iniciales • 2021-2022</span>
+              <h3>Primeros Pasos</h3>
+              <p>Los temas caseros que empezaron todo en Morón: <em>Tus Vueltas</em>, <em>Milagrosa</em>, <em>1708</em> y <em>Rara Vez</em>.</p>
+              <button class="btn-play-album" data-album="inicios">▶ Reproducir Inicios</button>
+            </div>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- ============================================================
+           PESTAÑA 3: HISTORIAS
+           ============================================================ -->
+      <section class="spa-view" id="view-historias">
+        <div class="stories-header">
+          <div class="section-sticker-badge">✦ DETRÁS DE CADA TEMA ✦</div>
+          <h2>Historias &amp; Secretos de Estudio</h2>
+          <p>El trasfondo de cada canción contado por sus anécdotas y productores</p>
+        </div>
+        <div class="stories-list" id="storiesList">
+          <!-- Generado por JS -->
+        </div>
+      </section>
+
+      <!-- ============================================================
+           PESTAÑA 4: NOTICIAS
+           ============================================================ -->
+      <section class="spa-view" id="view-noticias">
+        <div class="news-header">
+          <div class="section-sticker-badge">✦ MORÓN NEWS ✦</div>
+          <h2>Noticias &amp; Hitos de Morón</h2>
+          <p>Actualizaciones recientes de la carrera y lanzamientos de Milo J</p>
+        </div>
+        <div class="news-list" id="newsList">
+          <!-- Generado por JS -->
+        </div>
+      </section>
+
+    </main>
+
+  </div><!-- /appWrapper -->
+
+  <!-- ==================================================================
+       REPRODUCTORES FUERA DE appWrapper (para position: fixed perfecto)
+       ================================================================== -->
+
+  <!-- BARRA INFERIOR FIJA (SIEMPRE VISIBLE AL MINIMIZAR) -->
+  <div id="playerDock" class="hidden-dock" role="region" aria-label="Reproductor persistente">
+    <div class="dock-mascot-wrap" id="dockMascotWrap"></div>
+    <div class="dock-inner">
+
+      <!-- Info canción activa -->
+      <div class="dock-track-info">
+        <div class="dock-cover" id="dockCover">
+          <img id="dockCoverImg" src="" alt="" />
+        </div>
+        <div class="dock-text">
+          <div class="dock-title" id="dockTitle">—</div>
+          <div class="dock-artist" id="dockArtist">Milo J</div>
+        </div>
+      </div>
+
+      <!-- Controles centrales -->
+      <div class="dock-controls">
+        <div class="dock-buttons">
+          <button class="dock-btn" id="dockPrevBtn" title="Anterior">⏮</button>
+          <button class="dock-btn dock-btn-play" id="dockPlayBtn" title="Play / Pausa">▶</button>
+          <button class="dock-btn" id="dockNextBtn" title="Siguiente">⏭</button>
+        </div>
+        <div class="dock-progress-wrap">
+          <span id="dockCurrent">0:00</span>
+          <div class="dock-progress-bar" id="dockProgressBar" title="Progreso">
+            <div class="dock-progress-fill" id="dockProgressFill"></div>
+          </div>
+          <span id="dockTotal">0:00</span>
+        </div>
+      </div>
+
+      <!-- Acciones derecha: volumen, flotante y flechita expandir -->
+      <div class="dock-right">
+        <div class="dock-volume-wrap" title="Volumen">
+          <span>🔊</span>
+          <div class="dock-volume-bar" id="dockVolumeBar" title="Volumen">
+            <div class="dock-volume-fill" id="dockVolumeFill"></div>
+          </div>
+        </div>
+        <button class="btn-dock-float" id="btnDockToFloat" title="Modo flotante (estrella)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </button>
+        <button class="btn-dock-expand" id="btnDockExpand" title="Expandir reproductor">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="17 14 12 9 7 14"/>
+            <polyline points="17 20 12 15 7 20" opacity="0.55"/>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- REPRODUCTOR FLOTANTE ARRASTRABLE -->
+  <div id="playerFloating" aria-label="Reproductor flotante arrastrable">
+    <div class="float-drag-bar">
+      <span class="float-drag-pill"></span>
+    </div>
+
+    <div class="mascot-wrap" id="floatMascotWrap"></div>
+
+    <div class="float-top-controls">
+      <button class="btn-float-icon" id="btnFloatToDock" title="Pegar abajo">⤓</button>
+      <span style="font-size:0.72rem;font-weight:800;color:var(--accent-blue-dark);letter-spacing:0.08em;">MILO J</span>
+      <button class="btn-float-icon" id="btnFloatToExpand" title="Expandir">⤢</button>
+    </div>
+
+    <div class="float-disk-wrap">
+      <div class="float-disk" id="floatDisk">
+        <img id="floatDiskImg" src="" alt="" />
+      </div>
+    </div>
+
+    <div class="float-track-meta">
+      <div class="float-track-title" id="floatTitle">—</div>
+      <div class="float-track-album" id="floatAlbum">Milo J</div>
+    </div>
+
+    <div class="float-progress-wrap">
+      <div class="float-progress-bar" id="floatProgressBar">
+        <div class="float-progress-fill" id="floatProgressFill"></div>
+      </div>
+    </div>
+    <div class="float-time-row">
+      <span id="floatCurrent">0:00</span>
+      <span id="floatTotal">0:00</span>
+    </div>
+
+    <div class="float-controls">
+      <button class="float-btn" id="floatPrev" title="Anterior">⏮</button>
+      <button class="float-btn float-btn-play" id="floatPlay" title="Play / Pausa">▶</button>
+      <button class="float-btn" id="floatNext" title="Siguiente">⏭</button>
+    </div>
+  </div>
+
+  <!-- REPRODUCTOR EXPANDIDO CON FLIP 3D PARA VER LETRAS -->
+  <div id="playerExpanded" role="dialog" aria-modal="true" aria-label="Reproductor Expandido">
+    <div class="player-flip-container">
+      <div class="player-flip-inner" id="playerFlipInner">
+
+        <!-- CARA DELANTERA: REPRODUCTOR ESTILO APPLE MUSIC TRANSLÚCIDO -->
+        <div class="player-card-front" id="playerCardFront">
+          <div class="mascot-wrap" id="expandedMascotWrap"></div>
+
+          <div class="expanded-header">
+            <span class="expanded-mode-label">● EN REPRODUCCIÓN</span>
+            <div style="display:flex;gap:0.5rem;align-items:center;">
+              <button class="btn-expanded-close" id="btnExpandedToFloat" title="Modo flotante (estrella)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              </button>
+              <button class="btn-expanded-close" id="btnExpandedClose" title="Minimizar abajo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="expanded-art-wrap">
+            <div class="expanded-art-square" id="expandedDiskWrap" title="Clic para girar y ver letra">
+              <img id="expandedDiskImg" src="" alt="" />
+            </div>
+          </div>
+
+          <div class="expanded-track-row">
+            <div class="expanded-track-meta">
+              <div class="expanded-track-title" id="expandedTitle">—</div>
+              <div class="expanded-track-sub" id="expandedSub">Milo J</div>
+            </div>
+            <button class="btn-expanded-fav" id="expandedFavBtn" title="Favorito">♥</button>
+          </div>
+
+          <div class="expanded-progress-wrap">
+            <div class="expanded-progress-bar" id="expandedProgressBar">
+              <div class="expanded-progress-fill" id="expandedProgressFill"></div>
+            </div>
+            <div class="expanded-time-row">
+              <span id="expandedCurrent">0:00</span>
+              <span id="expandedTotal">0:00</span>
+            </div>
+          </div>
+
+          <div class="expanded-controls">
+            <button class="expanded-btn" id="expandedShuffle" title="Aleatorio">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            </button>
+            <button class="expanded-btn" id="expandedPrev" title="Anterior">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+            </button>
+            <button class="expanded-btn expanded-btn-play" id="expandedPlay" title="Play / Pausa">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            </button>
+            <button class="expanded-btn" id="expandedNext" title="Siguiente">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+            </button>
+            <button class="expanded-btn" id="expandedRepeat" title="Repetir">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            </button>
+          </div>
+
+          <div class="expanded-volume-row">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.7"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg>
+            <div class="expanded-volume-bar" id="expandedVolumeBar" title="Volumen">
+              <div class="expanded-volume-fill" id="expandedVolumeFill"></div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.85"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+          </div>
+
+          <button class="btn-flip-karaoke" id="btnFlipToKaraoke">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Ver letra sincronizada</span>
+          </button>
+        </div>
+
+        <!-- CARA TRASERA: LETRA CON BRILLO, TACHADO Y BARRA DE PROGRESO COMPLETA -->
+        <div class="player-card-back" id="playerCardBack">
+          <div class="karaoke-screen-top">
+            <div>
+              <div class="karaoke-screen-title" id="karaokeTitle">Canción</div>
+              <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">Toca cualquier línea para saltar · Letra en vivo</div>
+            </div>
+            <button class="btn-karaoke-back" id="btnFlipBack">✕ Volver</button>
+          </div>
+
+          <div class="karaoke-lyrics-scroll" id="karaokeLyrics"></div>
+
+          <div class="karaoke-progress-wrap">
+            <div class="expanded-progress-bar" id="karaokeProgressBar" title="Adelantar o retroceder">
+              <div class="expanded-progress-fill" id="karaokeProgressFill"></div>
+            </div>
+            <div class="expanded-time-row">
+              <span id="karaokeCurrent">0:00</span>
+              <span id="karaokeTotal">0:00</span>
+            </div>
+          </div>
+
+          <div class="karaoke-mini-controls">
+            <button class="karaoke-ctrl-btn" id="karaokePrev" title="Anterior">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+            </button>
+            <button class="karaoke-ctrl-btn karaoke-ctrl-play" id="karaokePlay" title="Play / Pausa">▶</button>
+            <button class="karaoke-ctrl-btn" id="karaokeNext" title="Siguiente">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Host invisible YouTube Player API (tamaño 200x200 offscreen para evitar bloqueo de navegador) -->
+  <div id="ytAudioHostContainer" style="position:fixed;bottom:-220px;left:-220px;width:200px;height:200px;opacity:0.01;pointer-events:none;z-index:-1;">
+    <div id="ytAudioHost"></div>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Scripts -->
+  <script src="js/sound-effects.js" defer></script>
+  <script src="js/data/songs.js"></script>
+  <script src="js/data/news.js"></script>
+  <script src="js/cursor.js" defer></script>
+  <script src="js/mascot.js" defer></script>
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>

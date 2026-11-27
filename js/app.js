@@ -1,0 +1,420 @@
+/**
+ * ====================================================================
+ * MILO J - CONTROLADOR PRINCIPAL DE LA APP (SPA)
+ * ====================================================================
+ * - Intro animado de bienvenida
+ * - Navegación por 4 pestañas independientes (Canciones, Álbumes, Historias, Noticias)
+ * - Catálogo de canciones con buscador, filtros y portadas con respaldo automático
+ * - Integración con reproductor MiloPlayer (barra fija, flotante y expandido 3D)
+ */
+
+document.addEventListener('DOMContentLoaded', () => {
+  const songs = window.SONGS_DATA || [];
+  const news  = window.NEWS_DATA  || [];
+
+  /* =====================================================================
+     INTRO / PANTALLA DE BIENVENIDA
+     ===================================================================== */
+  const introScreen    = document.getElementById('introScreen');
+  const appWrapper     = document.getElementById('appWrapper');
+  const btnEnter       = document.getElementById('btnEnterSite');
+  const btnExplore     = document.getElementById('btnExploreQuick');
+  const introStars     = document.getElementById('introStars');
+  const introParticles = document.getElementById('introParticles');
+
+  if (introStars) {
+    for (let i = 0; i < 60; i++) {
+      const s = document.createElement('div');
+      s.className = 'intro-star';
+      s.style.cssText = `
+        left: ${Math.random() * 100}%;
+        top:  ${Math.random() * 100}%;
+        width:  ${Math.random() * 3 + 1.5}px;
+        height: ${Math.random() * 3 + 1.5}px;
+        animation-duration: ${Math.random() * 3 + 1.5}s;
+        animation-delay: ${Math.random() * 4}s;
+      `;
+      introStars.appendChild(s);
+    }
+  }
+
+  const particleColors = ['#38bdf8', '#60a5fa', '#0284c7', '#7dd3fc', '#bae6fd', '#ffffff'];
+  if (introParticles) {
+    for (let i = 0; i < 16; i++) {
+      const p = document.createElement('div');
+      p.className = 'intro-particle';
+      const size = Math.random() * 55 + 20;
+      p.style.cssText = `
+        left: ${Math.random() * 100}%;
+        width:  ${size}px;
+        height: ${size}px;
+        background: ${particleColors[i % particleColors.length]};
+        animation-duration: ${Math.random() * 10 + 8}s;
+        animation-delay:    ${Math.random() * -8}s;
+      `;
+      introParticles.appendChild(p);
+    }
+  }
+
+  function enterSite() {
+    if (!introScreen || !appWrapper) return;
+    sessionStorage.setItem('milojIntroDone', '1');
+    introScreen.classList.add('hiding');
+    setTimeout(() => {
+      introScreen.style.display = 'none';
+      appWrapper.classList.add('visible');
+    }, 650);
+    if (window.soundFX?.playChime) window.soundFX.playChime();
+  }
+
+  btnEnter?.addEventListener('click', enterSite);
+  btnExplore?.addEventListener('click', enterSite);
+
+  function backToIntro(e) {
+    if (e) e.preventDefault();
+    if (!introScreen || !appWrapper) return;
+    sessionStorage.removeItem('milojIntroDone');
+    introScreen.classList.remove('hiding');
+    introScreen.style.display = 'flex';
+    appWrapper.classList.remove('visible');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.soundFX?.playPop) window.soundFX.playPop(460);
+  }
+
+  document.getElementById('btnBackToIntro')?.addEventListener('click', backToIntro);
+  document.getElementById('btnBackToIntroLogo')?.addEventListener('click', backToIntro);
+
+  if (sessionStorage.getItem('milojIntroDone') === '1') {
+    if (introScreen) introScreen.style.display = 'none';
+    if (appWrapper)  appWrapper.classList.add('visible');
+  }
+
+  /* =====================================================================
+     TOAST NOTIFICATIONS
+     ===================================================================== */
+  const toastContainer = document.getElementById('toastContainer');
+
+  function showToast(msg, type = 'success') {
+    if (!toastContainer) return;
+    const t = document.createElement('div');
+    t.className = `toast toast-${type}`;
+    t.innerHTML = `<span class="toast-icon">${type === 'success' ? '✓' : 'ℹ'}</span><span>${msg}</span>`;
+    toastContainer.appendChild(t);
+    requestAnimationFrame(() => t.classList.add('show'));
+    setTimeout(() => {
+      t.classList.remove('show');
+      setTimeout(() => t.parentNode?.removeChild(t), 350);
+    }, 3000);
+  }
+  window.showToast = showToast;
+
+  /* =====================================================================
+     NAVEGACIÓN POR PESTAÑAS
+     ===================================================================== */
+  const tabBtns  = document.querySelectorAll('.tab-btn');
+  const tabViews = document.querySelectorAll('.spa-view');
+  let   activeTab = 'canciones';
+
+  function switchTab(name) {
+    if (activeTab === name) return;
+    activeTab = name;
+
+    tabBtns.forEach(b  => b.classList.toggle('active',  b.getAttribute('data-tab') === name));
+    tabViews.forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.soundFX?.playPop) window.soundFX.playPop(500);
+
+    // Si el reproductor estaba en modo expandido y el usuario navega a otra sección, pasar a flotante
+    if (window.miloPlayer && window.miloPlayer.mode === 'expanded') {
+      window.miloPlayer.setMode('floating');
+    }
+  }
+
+  tabBtns.forEach(b => b.addEventListener('click', () => switchTab(b.getAttribute('data-tab'))));
+
+  /* =====================================================================
+     SONIDO UI
+     ===================================================================== */
+  const btnToggleSound = document.getElementById('btnToggleSound');
+  const soundIconMain  = document.getElementById('soundIconMain');
+  btnToggleSound?.addEventListener('click', () => {
+    if (!window.soundFX) return;
+    const muted = window.soundFX.toggleMute();
+    soundIconMain.textContent = muted ? '🔇' : '🔊';
+    showToast(muted ? 'Efectos de clic silenciados' : 'Efectos de clic activados', 'info');
+  });
+
+  /* =====================================================================
+     CATÁLOGO DE CANCIONES
+     ===================================================================== */
+  const trackList    = document.getElementById('trackList');
+  const catalogCount = document.getElementById('catalogCount');
+  const songSearch   = document.getElementById('songSearch');
+  const eraChips     = document.querySelectorAll('.era-chip');
+
+  let searchQuery = '';
+  let eraFilter   = 'all';
+
+  function renderTrackList() {
+    if (!trackList) return;
+
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = songs.filter(song => {
+      let eraOk = true;
+      if (eraFilter !== 'all') {
+        if (eraFilter === '166')          eraOk = song.album?.includes('166');
+        else if (eraFilter === '111')     eraOk = song.album?.includes('111');
+        else if (eraFilter === 'madrid')  eraOk = song.album?.toLowerCase().includes('madrid') || song.tags?.includes('BZRP');
+        else if (eraFilter === '511')     eraOk = song.album?.includes('511');
+        else if (eraFilter === 'inicios') eraOk = song.album?.toLowerCase().includes('inicios') || song.year <= 2022;
+      }
+
+      let searchOk = true;
+      if (q) {
+        searchOk = [song.title, song.album, song.producer, song.year?.toString(), song.lyrics]
+          .some(f => f && f.toLowerCase().includes(q));
+      }
+      return eraOk && searchOk;
+    });
+
+    if (catalogCount) {
+      catalogCount.innerHTML = `<strong>${filtered.length}</strong> tema${filtered.length !== 1 ? 's' : ''}`;
+    }
+
+    if (!filtered.length) {
+      trackList.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🔍</div>
+          <h3>Sin resultados</h3>
+          <p>Prueba con otra búsqueda o resetea los filtros.</p>
+        </div>`;
+      return;
+    }
+
+    const activeSongId = window.miloPlayer?.getSong()?.id;
+
+    trackList.innerHTML = filtered.map(song => {
+      const isActive = song.id === activeSongId && window.miloPlayer?.hasStarted;
+      const isFav    = window.miloPlayer?.favs?.has(song.id);
+      const coverSrc = song.coverUrl || (song.youtubeId ? `https://i.ytimg.com/vi/${song.youtubeId}/hqdefault.jpg` : '');
+
+      return `
+        <div class="track-row ${isActive ? 'playing' : ''}" data-id="${song.id}" role="button" tabindex="0">
+          <div class="track-cover">
+            <div class="track-cover-fallback" style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:'Bebas Neue',sans-serif;font-size:0.82rem;line-height:1;letter-spacing:0.05em;">
+              <span style="font-size:0.95rem;">💿</span>
+              <span>${(song.album || 'MJ').slice(0, 4).toUpperCase()}</span>
+            </div>
+            ${coverSrc
+              ? `<img src="${coverSrc}" alt="${song.title}" loading="lazy" class="${song.coverCrop ? 'cover-crop-spotify' : ''}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.style.display='none';" />`
+              : ''
+            }
+            <div class="track-cover-play-overlay">▶</div>
+          </div>
+
+          <div class="track-info">
+            <div class="track-title">${song.title}</div>
+            <div class="track-meta">
+              <span class="track-era-badge">${song.album}</span>
+              <span>•</span>
+              <span>${song.year}</span>
+              ${song.producer ? `<span>• ${song.producer}</span>` : ''}
+            </div>
+          </div>
+
+          <div class="track-right">
+            <div class="track-equalizer" aria-hidden="true">
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+            </div>
+            <span class="track-duration">${song.duration}</span>
+            <button class="btn-track-fav ${isFav ? 'active' : ''}" data-fav="${song.id}" title="Favorito" aria-label="Marcar favorito">
+              ${isFav ? '❤️' : '♥'}
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+
+    trackList.querySelectorAll('.track-row').forEach(row => {
+      row.addEventListener('click', e => {
+        if (e.target.closest('.btn-track-fav')) return;
+        const songId = row.getAttribute('data-id');
+        const idx    = songs.findIndex(s => s.id === songId);
+        if (idx === -1 || !window.miloPlayer) return;
+
+        if (window.soundFX?.playPop) window.soundFX.playPop(600);
+        window.miloPlayer.loadSong(idx, true);
+        window.miloPlayer.setMode('expanded');
+        renderTrackList();
+        showToast(`🎵 Reproduciendo "${songs[idx].title}"`, 'success');
+      });
+
+      row.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') row.click();
+      });
+    });
+
+    trackList.querySelectorAll('.btn-track-fav').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const songId = btn.getAttribute('data-fav');
+        if (!window.miloPlayer) return;
+        window.miloPlayer.toggleFav(songId);
+        const isFav = window.miloPlayer.favs.has(songId);
+        btn.textContent = isFav ? '❤️' : '♥';
+        btn.classList.toggle('active', isFav);
+        if (isFav && window.soundFX?.playChime) window.soundFX.playChime();
+        showToast(isFav ? '¡Añadida a favoritos! ♥' : 'Quitada de favoritos', isFav ? 'success' : 'info');
+      });
+    });
+  }
+
+  songSearch?.addEventListener('input', e => {
+    searchQuery = e.target.value;
+    renderTrackList();
+  });
+
+  eraChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      eraChips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      eraFilter = chip.getAttribute('data-filter');
+      if (window.soundFX?.playPop) window.soundFX.playPop(560);
+      renderTrackList();
+    });
+  });
+
+  document.getElementById('btnShuffle')?.addEventListener('click', () => {
+    if (!window.miloPlayer) return;
+    if (window.soundFX?.playPop) window.soundFX.playPop(800);
+    window.miloPlayer.shuffle = true;
+    window.miloPlayer.next();
+    renderTrackList();
+    showToast('🔀 Modo aleatorio activado', 'success');
+  });
+
+  document.addEventListener('trackChanged', () => renderTrackList());
+
+  /* =====================================================================
+     ÁLBUMES — botones de reproducción
+     ===================================================================== */
+  document.querySelectorAll('.btn-play-album').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const albumKey = btn.getAttribute('data-album');
+      if (!albumKey) return;
+
+      const idx = songs.findIndex(s => {
+        if (albumKey === '166')     return s.album?.includes('166');
+        if (albumKey === '111')     return s.album?.includes('111');
+        if (albumKey === 'madrid')  return s.album?.toLowerCase().includes('madrid') || s.tags?.includes('BZRP');
+        if (albumKey === '511')     return s.album?.includes('511');
+        if (albumKey === 'inicios') return s.album?.toLowerCase().includes('inicios') || s.year <= 2022;
+        return false;
+      });
+
+      if (idx !== -1 && window.miloPlayer) {
+        if (window.soundFX?.playPop) window.soundFX.playPop(650);
+        switchTab('canciones');
+        window.miloPlayer.loadSong(idx, true);
+        window.miloPlayer.setMode('expanded');
+        eraChips.forEach(c => c.classList.toggle('active', c.getAttribute('data-filter') === albumKey));
+        eraFilter = albumKey;
+        renderTrackList();
+        showToast(`💿 Reproduciendo era ${albumKey.toUpperCase()}`, 'success');
+      }
+    });
+  });
+
+  /* =====================================================================
+     HISTORIAS
+     ===================================================================== */
+  const storiesList = document.getElementById('storiesList');
+
+  function renderStories() {
+    if (!storiesList) return;
+    storiesList.innerHTML = songs.map(song => {
+      const coverSrc = song.coverUrl || (song.youtubeId ? `https://i.ytimg.com/vi/${song.youtubeId}/hqdefault.jpg` : '');
+      return `
+        <article class="story-card">
+          <div class="story-card-header">
+            <div class="story-card-cover">
+              ${coverSrc
+                ? `<img src="${coverSrc}" alt="${song.title}" loading="lazy" onerror="this.onerror=null;this.style.display='none';this.parentElement.style.background='linear-gradient(135deg,#0284c7,#38bdf8)'" />`
+                : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#0284c7,#38bdf8);"></div>`
+              }
+            </div>
+            <div>
+              <div class="story-card-title">${song.title}</div>
+              <div class="story-card-meta">${song.album} · Prod. ${song.producer || 'Milo J'}</div>
+            </div>
+          </div>
+          <div class="story-card-body">
+            <p>${song.story?.context || 'Historia en construcción...'}</p>
+            ${song.featuredQuote ? `<div class="story-quote">${song.featuredQuote}</div>` : ''}
+            ${song.story?.inspiration ? `<p><strong>💡 Inspiración:</strong> ${song.story.inspiration}</p>` : ''}
+          </div>
+          <button class="btn-story-play" data-play="${song.id}">
+            🎵 Escuchar canción
+          </button>
+        </article>`;
+    }).join('');
+
+    storiesList.querySelectorAll('.btn-story-play').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const songId = btn.getAttribute('data-play');
+        const idx    = songs.findIndex(s => s.id === songId);
+        if (idx !== -1 && window.miloPlayer) {
+          window.miloPlayer.loadSong(idx, true);
+          window.miloPlayer.setMode('expanded');
+        }
+      });
+    });
+  }
+
+  /* =====================================================================
+     NOTICIAS
+     ===================================================================== */
+  const newsList = document.getElementById('newsList');
+
+  function renderNews() {
+    if (!newsList) return;
+    if (!news.length) {
+      newsList.innerHTML = `<div class="empty-state"><div class="empty-icon">📰</div><h3>Sin noticias por ahora</h3><p>Vuelve pronto para las últimas novedades de Milo J.</p></div>`;
+      return;
+    }
+    newsList.innerHTML = news.map(item => `
+      <article class="news-card">
+        <div class="news-card-top">
+          <span class="news-category-tag">${item.category || 'Noticia'}</span>
+          <span class="news-date">${item.date || ''}</span>
+        </div>
+        <div class="news-title">${item.title || ''}</div>
+        <div class="news-summary">${item.summary || ''}</div>
+        ${item.source ? `<div class="news-source">Fuente: ${item.source} ${item.readTime ? '· ' + item.readTime : ''}</div>` : ''}
+      </article>`
+    ).join('');
+  }
+
+  /* =====================================================================
+     INICIALIZACIÓN
+     ===================================================================== */
+  if (window.MiloPlayer) {
+    window.miloPlayer = new window.MiloPlayer();
+  }
+
+  if (window.MiniMiloMascot) {
+    const mascotContainers = [
+      document.getElementById('dockMascotWrap'),
+      document.getElementById('floatMascotWrap'),
+      document.getElementById('expandedMascotWrap')
+    ];
+    window.miloMascot = new window.MiniMiloMascot(mascotContainers);
+  }
+
+  renderTrackList();
+  renderStories();
+  renderNews();
+});

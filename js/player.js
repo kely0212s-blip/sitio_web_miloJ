@@ -1,0 +1,911 @@
+/**
+ * ====================================================================
+ * MILO J - REPRODUCTOR DE MÚSICA PERSISTENTE
+ * ====================================================================
+ * - Conexión robusta a YouTube Player API con audio audible real.
+ * - Elemento invisible en DOM garantizado para que el navegador reproduzca audio.
+ * - Modo barra fija inferior visible siempre tras seleccionar música (position: fixed bottom).
+ * - Minimizar / expandir con flechita animada y ventana flotante arrastrable.
+ * - Letras sincronizadas con brillo y tachado al expandir el reproductor.
+ */
+
+class MiloPlayer {
+  constructor() {
+    this.songs   = window.SONGS_DATA || [];
+    this.index   = 0;
+    this.playing = false;
+    this.time    = 0;
+    this.dur     = 166;
+    this.vol     = 90;
+    this.shuffle = false;
+    this.repeat  = false;
+    this.favs    = this._loadFavs();
+    this.mode    = 'dock'; // 'dock' | 'expanded' | 'floating'
+    this.flipped = false;
+    this.hasStarted = false;
+
+    this.audioEl    = new Audio();
+    this.audioEl.preload = 'metadata';
+    this.usingLocalAudio = false;
+
+    this.ytPlayer   = null;
+    this.ytReady    = false;
+    this.ticker     = null;
+    this.activeLyricIdx = -1;
+
+    this._cacheDOM();
+    this._initLocalAudio();
+    this._initYT();
+    this._bindAll();
+    this._initDraggable();
+
+    // Preparar datos de la primera canción sin mostrar el reproductor hasta que el usuario elija una
+    if (this.songs.length > 0) {
+      this._loadTrack(0, false);
+    }
+  }
+
+  _initLocalAudio() {
+    this.audioEl.volume = this.vol / 100;
+    this.audioEl.addEventListener('loadedmetadata', () => {
+      if (this.usingLocalAudio && this.audioEl.duration) {
+        this.dur = this.audioEl.duration;
+        this._updateProgress();
+      }
+    });
+    this.audioEl.addEventListener('timeupdate', () => {
+      if (this.usingLocalAudio) {
+        this.time = this.audioEl.currentTime || 0;
+        this._updateProgress();
+      }
+    });
+    this.audioEl.addEventListener('ended', () => {
+      if (this.usingLocalAudio) this._onEnded();
+    });
+    this.audioEl.addEventListener('play', () => {
+      if (this.usingLocalAudio) {
+        this.playing = true;
+        this._updatePlayUI(true);
+        if (window.miloMascot) window.miloMascot.setPlaying();
+      }
+    });
+    this.audioEl.addEventListener('pause', () => {
+      if (this.usingLocalAudio) {
+        this.playing = false;
+        this._updatePlayUI(false);
+        if (window.miloMascot) window.miloMascot.setPaused();
+      }
+    });
+    this.audioEl.addEventListener('error', () => {
+      if (this.usingLocalAudio && window.showToast) {
+        window.showToast('No se encontró ese archivo MP3. Revisa que el nombre en assets/audio/ coincida con audioUrl en songs.js.', 'info');
+      }
+    });
+  }
+
+  /* ===== DOM cache ===== */
+  _cacheDOM() {
+    const $ = id => document.getElementById(id);
+
+    // Dock
+    this.dock         = $('playerDock');
+    this.dockCoverImg = $('dockCoverImg');
+    this.dockTitle    = $('dockTitle');
+    this.dockArtist   = $('dockArtist');
+    this.dockPlayBtn  = $('dockPlayBtn');
+    this.dockPrev     = $('dockPrevBtn');
+    this.dockNext     = $('dockNextBtn');
+    this.dockProgress = $('dockProgressFill');
+    this.dockCurrent  = $('dockCurrent');
+    this.dockTotal    = $('dockTotal');
+    this.dockVolFill  = $('dockVolumeFill');
+    this.dockVolumeBar= $('dockVolumeBar');
+    this.dockProgressBar = $('dockProgressBar');
+    this.btnDockFloat = $('btnDockToFloat');
+    this.btnDockExpand= $('btnDockExpand');
+
+    // Floating
+    this.floating      = $('playerFloating');
+    this.floatDisk     = $('floatDisk');
+    this.floatDiskImg  = $('floatDiskImg');
+    this.floatTitle    = $('floatTitle');
+    this.floatAlbum    = $('floatAlbum');
+    this.floatPlayBtn  = $('floatPlay');
+    this.floatPrev     = $('floatPrev');
+    this.floatNext     = $('floatNext');
+    this.floatProgress = $('floatProgressFill');
+    this.floatBar      = $('floatProgressBar');
+    this.floatCurrent  = $('floatCurrent');
+    this.floatTotal    = $('floatTotal');
+    this.btnFloatDock  = $('btnFloatToDock');
+    this.btnFloatExpand= $('btnFloatToExpand');
+
+    // Expanded
+    this.expanded      = $('playerExpanded');
+    this.flipInner     = $('playerFlipInner');
+    this.expandedDisk  = $('expandedDiskWrap');
+    this.expandedImg   = $('expandedDiskImg');
+    this.expandedTitle = $('expandedTitle');
+    this.expandedSub   = $('expandedSub');
+    this.expandedFav   = $('expandedFavBtn');
+    this.expandedPlay  = $('expandedPlay');
+    this.expandedPrev  = $('expandedPrev');
+    this.expandedNext  = $('expandedNext');
+    this.expandedShuf  = $('expandedShuffle');
+    this.expandedRep   = $('expandedRepeat');
+    this.expandedProgFill = $('expandedProgressFill');
+    this.expandedProgBar  = $('expandedProgressBar');
+    this.expandedCurrent  = $('expandedCurrent');
+    this.expandedTotal    = $('expandedTotal');
+    this.expandedVolBar   = $('expandedVolumeBar');
+    this.expandedVolFill  = $('expandedVolumeFill');
+    this.btnExpandClose   = $('btnExpandedClose');
+    this.btnExpandToFloat = $('btnExpandedToFloat');
+    this.btnFlipToKaraoke = $('btnFlipToKaraoke');
+    this.btnFlipBack      = $('btnFlipBack');
+
+    // Karaoke lyrics in expanded card back
+    this.karaokeTitle     = $('karaokeTitle');
+    this.karaokeLyrics    = $('karaokeLyrics');
+    this.karaokeProgBar   = $('karaokeProgressBar');
+    this.karaokeProgFill  = $('karaokeProgressFill');
+    this.karaokeCurrent   = $('karaokeCurrent');
+    this.karaokeTotal     = $('karaokeTotal');
+    this.karaokePrev      = $('karaokePrev');
+    this.karaokePlay      = $('karaokePlay');
+    this.karaokeNext      = $('karaokeNext');
+  }
+
+  /* ===== YouTube API ===== */
+  _initYT() {
+    // Si la API ya está en window
+    if (window.YT && window.YT.Player) {
+      this._createYTPlayer();
+      return;
+    }
+
+    if (!document.getElementById('ytScript')) {
+      const s = document.createElement('script');
+      s.id  = 'ytScript';
+      s.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(s);
+    }
+
+    window.onYouTubeIframeAPIReady = () => {
+      this._createYTPlayer();
+    };
+  }
+
+  _createYTPlayer() {
+    const firstSong = this.songs[this.index] || this.songs[0];
+    const initialId = firstSong?.youtubeId || 'zH3vHk6Gf6Y';
+
+    try {
+      this.ytPlayer = new window.YT.Player('ytAudioHost', {
+        height: '200',
+        width: '200',
+        videoId: initialId,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          origin: window.location.origin || 'http://localhost:3000'
+        },
+        events: {
+          onReady: () => {
+            this.ytReady = true;
+            this.ytPlayer.setVolume(this.vol);
+            if (this.playing) {
+              this.ytPlayer.playVideo();
+            }
+          },
+          onStateChange: e => this._onYTState(e),
+          onError: err => {
+            console.warn('[MiloPlayer] YouTube Player error code:', err?.data);
+            if (window.showToast && this.hasStarted) {
+              window.showToast('YouTube bloqueó el audio embebido de este video. Agrega el MP3 en assets/audio/ para sonido 100% local.', 'info');
+            }
+            this._startTicker();
+          }
+        }
+      });
+    } catch(err) {
+      console.warn('[MiloPlayer] Fallback de inicialización YouTube:', err);
+    }
+  }
+
+  _onYTState(e) {
+    // 1=PLAYING, 2=PAUSED, 0=ENDED, 3=BUFFERING
+    if (e.data === 1) { // PLAYING
+      this.playing = true;
+      try {
+        const d = this.ytPlayer.getDuration();
+        if (d && d > 0) this.dur = d;
+      } catch(err) {}
+      this._updatePlayUI(true);
+      this._startTicker();
+      if (window.miloMascot) window.miloMascot.setPlaying();
+    } else if (e.data === 2) { // PAUSED
+      this.playing = false;
+      this._updatePlayUI(false);
+      this._stopTicker();
+      if (window.miloMascot) window.miloMascot.setPaused();
+    } else if (e.data === 0) { // ENDED
+      this._onEnded();
+    }
+  }
+
+  /* ===== Cargar pista ===== */
+  _loadTrack(index, autoPlay = true) {
+    if (index < 0 || index >= this.songs.length) return;
+    this.index   = index;
+    this.time    = 0;
+    this.activeLyricIdx = -1;
+
+    const song = this.songs[index];
+    const dParts = (song.duration || '0:00').split(':');
+    this.dur = parseInt(dParts[0], 10) * 60 + parseInt(dParts[1] || '0', 10);
+
+    // Colores dinámicos
+    this._applyColors(song);
+
+    // Actualizar todos los elementos de la interfaz
+    this._updateAllUI(song);
+
+    // Preparar letras para el visor 3D
+    this._renderKaraoke(song);
+
+    // Solo mostrar el reproductor cuando el usuario realmente elige reproducir
+    if (autoPlay) {
+      this.hasStarted = true;
+      if (this.dock) {
+        this.dock.classList.remove('hidden-dock');
+        this.dock.classList.add('visible');
+      }
+    }
+
+    // Pausar motor anterior
+    try { this.audioEl.pause(); } catch(e) {}
+
+    // 1) Prioridad: Archivo local MP3 (song.audioUrl) si existe
+    if (song.audioUrl) {
+      this.usingLocalAudio = true;
+      this.audioEl.src = song.audioUrl;
+      if (autoPlay) {
+        this.audioEl.play().catch(() => {
+          if (window.showToast) {
+            window.showToast('No se encontró el archivo MP3 local. Revisa la ruta en assets/audio/.', 'info');
+          }
+        });
+      }
+    } else {
+      this.usingLocalAudio = false;
+      // 2) YouTube IFrame API
+      if (this.ytReady && this.ytPlayer && song.youtubeId) {
+        try {
+          if (autoPlay) {
+            this.ytPlayer.loadVideoById(song.youtubeId);
+            this.playing = true;
+            this._updatePlayUI(true);
+            this._startTicker();
+          } else {
+            this.ytPlayer.cueVideoById(song.youtubeId);
+            this.playing = false;
+            this._updatePlayUI(false);
+          }
+        } catch(e) {
+          console.warn('Error al reproducir en YouTube:', e);
+        }
+      } else if (autoPlay) {
+        this.playing = true;
+        this._updatePlayUI(true);
+        this._startTicker();
+        if (window.location.protocol === 'file:' && window.showToast) {
+          window.showToast('Estás abriendo como archivo local (file://). Inicia con "npm start" o usa MP3 locales para escuchar audio.', 'info');
+        }
+      }
+    }
+
+    // Notificar cambio de pista a app.js
+    document.dispatchEvent(new CustomEvent('trackChanged', { detail: { index, song } }));
+  }
+
+  _updateAllUI(song) {
+    const title  = song.title   || '—';
+    const album  = song.album   || 'Milo J';
+    const artist = `${album} · ${song.producer || 'Milo J'}`;
+    const dur    = song.duration || '0:00';
+    const coverSrc = song.coverUrl || '';
+
+    // Dock
+    if (this.dockCoverImg) {
+      this.dockCoverImg.style.display = 'block';
+      this.dockCoverImg.src = coverSrc;
+      this.dockCoverImg.alt = title;
+      this.dockCoverImg.classList.toggle('cover-crop-spotify', !!song.coverCrop);
+      this.dockCoverImg.onerror = () => {
+        this.dockCoverImg.style.display = 'none';
+      };
+    }
+    if (this.dockTitle)    this.dockTitle.textContent   = title;
+    if (this.dockArtist)   this.dockArtist.textContent  = artist;
+    if (this.dockTotal)    this.dockTotal.textContent   = dur;
+    if (this.dockCurrent)  this.dockCurrent.textContent = '0:00';
+    if (this.dockProgress) this.dockProgress.style.width = '0%';
+
+    // Floating
+    if (this.floatDiskImg) {
+      this.floatDiskImg.style.display = 'block';
+      this.floatDiskImg.src = coverSrc;
+      this.floatDiskImg.alt = title;
+      this.floatDiskImg.classList.toggle('cover-crop-spotify', !!song.coverCrop);
+    }
+    if (this.floatTitle)    this.floatTitle.textContent   = title;
+    if (this.floatAlbum)    this.floatAlbum.textContent   = album;
+    if (this.floatTotal)    this.floatTotal.textContent   = dur;
+    if (this.floatCurrent)  this.floatCurrent.textContent = '0:00';
+    if (this.floatProgress) this.floatProgress.style.width = '0%';
+
+    // Expanded
+    if (this.expandedImg) {
+      this.expandedImg.style.display = 'block';
+      this.expandedImg.src = coverSrc;
+      this.expandedImg.alt = title;
+      this.expandedImg.classList.toggle('cover-crop-spotify', !!song.coverCrop);
+    }
+    if (this.expandedTitle) this.expandedTitle.textContent = title;
+    if (this.expandedSub)   this.expandedSub.textContent   = `${album} · ${song.year || ''} (${song.genre || 'Música'})`;
+    if (this.expandedTotal)  this.expandedTotal.textContent  = dur;
+    if (this.expandedCurrent)this.expandedCurrent.textContent= '0:00';
+    if (this.expandedProgFill) this.expandedProgFill.style.width = '0%';
+    this._setRing(0);
+
+    // Título de la letra 3D
+    if (this.karaokeTitle) this.karaokeTitle.textContent = title;
+
+    // Estado del botón favorito
+    this._updateFavUI(song.id);
+  }
+
+  /* ===== Colores dinámicos desde la portada real ===== */
+  _applyColors(song) {
+    const p = song.palette || { accent: '#38bdf8', glow: 'rgba(56, 189, 248, 0.45)', ring: '#0284c7', bgSoft: '#1e293b' };
+    const root = document.documentElement;
+    root.style.setProperty('--dyn-accent', p.accent);
+    root.style.setProperty('--dyn-glow',   p.glow);
+    root.style.setProperty('--dyn-ring',   p.ring || p.accent);
+
+    // Fallback RGB desde bgSoft o accent mientras carga la portada
+    this._setCoverRGBFromHex(p.bgSoft || p.accent);
+    if (song.coverUrl) {
+      this._extractCoverColor(song.coverUrl);
+    }
+  }
+
+  _setCoverRGBFromHex(hex) {
+    if (!hex || !hex.startsWith('#')) return;
+    const clean = hex.replace('#', '');
+    const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+    if (isNaN(num)) return;
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    document.documentElement.style.setProperty('--cover-r', r);
+    document.documentElement.style.setProperty('--cover-g', g);
+    document.documentElement.style.setProperty('--cover-b', b);
+  }
+
+  _extractCoverColor(src) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 16;
+        canvas.height = 16;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const data = ctx.getImageData(0, 0, 16, 16).data;
+        let r = 0, g = 0, b = 0, count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          count++;
+        }
+        if (count > 0) {
+          let avgR = Math.round(r / count);
+          let avgG = Math.round(g / count);
+          let avgB = Math.round(b / count);
+          document.documentElement.style.setProperty('--cover-r', avgR);
+          document.documentElement.style.setProperty('--cover-g', avgG);
+          document.documentElement.style.setProperty('--cover-b', avgB);
+        }
+      } catch (e) {}
+    };
+    img.src = src;
+  }
+
+  /* ===== Play / Pause ===== */
+  togglePlay() {
+    if (this.playing) this.pause();
+    else this.play();
+  }
+
+  play() {
+    this.playing = true;
+    this.hasStarted = true;
+    if (this.usingLocalAudio) {
+      this.audioEl.play().catch(() => {});
+    } else if (this.ytReady && this.ytPlayer) {
+      try {
+        this.ytPlayer.playVideo();
+      } catch(e) {
+        console.warn(e);
+      }
+    }
+    this._updatePlayUI(true);
+    this._startTicker();
+    if (window.miloMascot) window.miloMascot.setPlaying();
+  }
+
+  pause() {
+    this.playing = false;
+    if (this.usingLocalAudio) {
+      this.audioEl.pause();
+    } else if (this.ytReady && this.ytPlayer) {
+      try {
+        this.ytPlayer.pauseVideo();
+      } catch(e) {}
+    }
+    this._updatePlayUI(false);
+    this._stopTicker();
+    if (window.miloMascot) window.miloMascot.setPaused();
+  }
+
+  next() {
+    let ni = this.index + 1;
+    if (this.shuffle) ni = Math.floor(Math.random() * this.songs.length);
+    if (ni >= this.songs.length) ni = 0;
+    this._loadTrack(ni, true);
+  }
+
+  prev() {
+    const t = (this.ytReady && this.ytPlayer) ? (this.ytPlayer.getCurrentTime() || 0) : this.time;
+    if (t > 4) { this.seekTo(0); return; }
+    let pi = this.index - 1;
+    if (pi < 0) pi = this.songs.length - 1;
+    this._loadTrack(pi, true);
+  }
+
+  seekTo(seconds) {
+    if (this.usingLocalAudio) {
+      this.audioEl.currentTime = seconds;
+    } else if (this.ytReady && this.ytPlayer) {
+      try {
+        this.ytPlayer.seekTo(seconds, true);
+      } catch(e) {}
+    }
+    this.time = seconds;
+    this._updateProgress();
+  }
+
+  setVolume(pct) {
+    this.vol = Math.max(0, Math.min(100, pct));
+    this.audioEl.volume = this.vol / 100;
+    if (this.ytReady && this.ytPlayer) {
+      try {
+        this.ytPlayer.setVolume(this.vol);
+      } catch(e) {}
+    }
+    if (this.dockVolFill) this.dockVolFill.style.width = this.vol + '%';
+    if (this.expandedVolFill) this.expandedVolFill.style.width = this.vol + '%';
+  }
+
+  _onEnded() {
+    if (this.repeat) {
+      this.seekTo(0);
+      this.play();
+    } else {
+      this.next();
+    }
+  }
+
+  /* ===== Ticker de progreso ===== */
+  _startTicker() {
+    this._stopTicker();
+    this.ticker = setInterval(() => {
+      if (this.usingLocalAudio) {
+        this.time = this.audioEl.currentTime || 0;
+        if (this.audioEl.duration) this.dur = this.audioEl.duration;
+      } else if (this.ytReady && this.ytPlayer) {
+        try {
+          const cur = this.ytPlayer.getCurrentTime();
+          const d   = this.ytPlayer.getDuration();
+          if (cur !== undefined && !isNaN(cur)) this.time = cur;
+          if (d && !isNaN(d) && d > 0) this.dur = d;
+        } catch(e) {}
+      } else if (this.playing) {
+        this.time += 0.4;
+        if (this.time >= this.dur) this._onEnded();
+      }
+      this._updateProgress();
+    }, 400);
+  }
+
+  _stopTicker() {
+    if (this.ticker) {
+      clearInterval(this.ticker);
+      this.ticker = null;
+    }
+  }
+
+  _updateProgress() {
+    const pct = this.dur > 0 ? (this.time / this.dur) * 100 : 0;
+    const cur = this._fmtTime(this.time);
+    const tot = this._fmtTime(this.dur);
+
+    // Dock
+    if (this.dockProgress) this.dockProgress.style.width = pct + '%';
+    if (this.dockCurrent)  this.dockCurrent.textContent  = cur;
+    if (this.dockTotal)    this.dockTotal.textContent    = tot;
+
+    // Float
+    if (this.floatProgress) this.floatProgress.style.width = pct + '%';
+    if (this.floatCurrent)  this.floatCurrent.textContent  = cur;
+    if (this.floatTotal)    this.floatTotal.textContent    = tot;
+
+    // Expanded
+    if (this.expandedProgFill) this.expandedProgFill.style.width = pct + '%';
+    if (this.expandedCurrent)  this.expandedCurrent.textContent  = cur;
+    if (this.expandedTotal)    this.expandedTotal.textContent    = tot;
+
+    // Karaoke back progress bar
+    if (this.karaokeProgFill)  this.karaokeProgFill.style.width  = pct + '%';
+    if (this.karaokeCurrent)   this.karaokeCurrent.textContent   = cur;
+    if (this.karaokeTotal)     this.karaokeTotal.textContent     = tot;
+
+    // Sincronizar letra activa en tarjeta 3D
+    this._syncKaraoke(this.time);
+  }
+
+  _setRing(progress) {
+    if (!this.progressRing) return;
+    const circumference = 615.75; // 2 * PI * 98
+    this.progressRing.style.strokeDashoffset = circumference * (1 - progress);
+  }
+
+  _fmtTime(s) {
+    s = Math.floor(s || 0);
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? '0' : ''}${r}`;
+  }
+
+  /* ===== UI states ===== */
+  _updatePlayUI(isPlaying) {
+    const playIcon = isPlaying ? '⏸' : '▶';
+    const playSvg = isPlaying
+      ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+      : '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
+
+    if (this.dockPlayBtn)   this.dockPlayBtn.innerHTML  = playIcon;
+    if (this.floatPlayBtn)  this.floatPlayBtn.innerHTML = playIcon;
+    if (this.expandedPlay)  this.expandedPlay.innerHTML = playSvg;
+    if (this.karaokePlay)   this.karaokePlay.innerHTML  = playIcon;
+
+    if (this.floatDisk) {
+      if (isPlaying) this.floatDisk.classList.add('spinning');
+      else           this.floatDisk.classList.remove('spinning');
+    }
+  }
+
+  /* ===== Letras sincronizadas (Karaoke 3D + Auto-LRC) ===== */
+  _renderKaraoke(song) {
+    if (!this.karaokeLyrics) return;
+    const lyrics = song.timedLyrics || [];
+    if (!lyrics.length) {
+      this.karaokeLyrics.innerHTML = `<div class="lyric-line active">${song.lyrics || 'Letra de Milo J'}</div>`;
+    } else {
+      this.karaokeLyrics.innerHTML = lyrics.map((l, i) =>
+        `<div class="lyric-line" data-idx="${i}" data-time="${l.time}">${l.text}</div>`
+      ).join('');
+      this.activeLyricIdx = -1;
+
+      this.karaokeLyrics.querySelectorAll('.lyric-line').forEach(el => {
+        el.addEventListener('click', () => {
+          const t = parseFloat(el.getAttribute('data-time'));
+          if (!isNaN(t)) this.seekTo(t);
+        });
+      });
+    }
+
+    // Buscar letra sincronizada real automáticamente (LRCLIB) la primera vez que se carga el tema
+    if (!song._lrcFetched) {
+      song._lrcFetched = true;
+      this._fetchSyncedLyrics(song);
+    }
+  }
+
+  async _fetchSyncedLyrics(song) {
+    try {
+      const cleanTitle = (song.title || '')
+        .replace(/Milo J:\s*/i, '')
+        .replace(/Music Sessions,\s*Vol\.\s*/i, 'Bzrp Music Sessions ')
+        .trim();
+
+      const urls = [
+        `https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(cleanTitle)}`,
+        `https://lrclib.net/api/search?q=${encodeURIComponent('Milo J ' + cleanTitle)}`
+      ];
+
+      let record = null;
+      for (const url of urls) {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          record = data.find(item => item.syncedLyrics) || data.find(item => item.plainLyrics) || null;
+        } else if (data && (data.syncedLyrics || data.plainLyrics)) {
+          record = data;
+        }
+        if (record) break;
+      }
+
+      if (!record) return;
+
+      let parsed = [];
+      if (record.syncedLyrics) {
+        parsed = this._parseLRC(record.syncedLyrics);
+      } else if (record.plainLyrics) {
+        const lines = record.plainLyrics.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const step = (this.dur || 160) / Math.max(lines.length, 1);
+        parsed = lines.map((text, idx) => ({ time: +(idx * step).toFixed(2), text }));
+      }
+
+      if (parsed.length > 0) {
+        song.timedLyrics = parsed;
+        if (this.songs[this.index]?.id === song.id) {
+          this._renderKaraoke(song);
+          this._syncKaraoke(this.time);
+        }
+      }
+    } catch (e) {
+      // Si no hay internet o falla la API, mantiene las letras locales sin error
+    }
+  }
+
+  _parseLRC(lrcText) {
+    const lines = lrcText.split(/\r?\n/);
+    const result = [];
+    const tagRegex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+    for (const rawLine of lines) {
+      const text = rawLine.replace(tagRegex, '').trim();
+      if (!text) continue;
+      let match;
+      tagRegex.lastIndex = 0;
+      while ((match = tagRegex.exec(rawLine)) !== null) {
+        const min = parseInt(match[1], 10);
+        const sec = parseInt(match[2], 10);
+        const msStr = (match[3] || '0').padEnd(3, '0').slice(0, 3);
+        const time = min * 60 + sec + parseInt(msStr, 10) / 1000;
+        result.push({ time, text });
+      }
+    }
+    return result.sort((a, b) => a.time - b.time);
+  }
+
+  _syncKaraoke(currentTime) {
+    if (!this.karaokeLyrics) return;
+    const lines = this.karaokeLyrics.querySelectorAll('.lyric-line');
+    if (!lines.length) return;
+
+    const song = this.songs[this.index];
+    const lyrics = song?.timedLyrics || [];
+    if (!lyrics.length) return;
+
+    let activeIdx = -1;
+    for (let i = lyrics.length - 1; i >= 0; i--) {
+      if (currentTime >= lyrics[i].time) {
+        activeIdx = i;
+        break;
+      }
+    }
+
+    if (activeIdx === this.activeLyricIdx) return;
+    this.activeLyricIdx = activeIdx;
+
+    lines.forEach((line, i) => {
+      line.classList.remove('active', 'past');
+      if (i === activeIdx) {
+        line.classList.add('active');
+        line.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (i < activeIdx) {
+        line.classList.add('past');
+      }
+    });
+  }
+
+  /* ===== Modos del reproductor ===== */
+  setMode(mode) {
+    this.mode = mode;
+
+    if (mode === 'dock') {
+      if (this.dock)     this.dock.classList.remove('hidden-dock');
+      if (this.floating) this.floating.classList.remove('active');
+      if (this.expanded) this.expanded.classList.remove('active');
+    } else if (mode === 'floating') {
+      if (this.dock)     this.dock.classList.add('hidden-dock');
+      if (this.floating) this.floating.classList.add('active');
+      if (this.expanded) this.expanded.classList.remove('active');
+    } else if (mode === 'expanded') {
+      if (this.floating) this.floating.classList.remove('active');
+      if (this.expanded) this.expanded.classList.add('active');
+      this.flipCard(false);
+    }
+  }
+
+  flipCard(toBack) {
+    this.flipped = toBack;
+    if (this.flipInner) {
+      if (toBack) this.flipInner.classList.add('flipped');
+      else        this.flipInner.classList.remove('flipped');
+    }
+  }
+
+  /* ===== Favoritos ===== */
+  _loadFavs() {
+    try { return new Set(JSON.parse(localStorage.getItem('milojFavs') || '[]')); }
+    catch { return new Set(); }
+  }
+  _saveFavs() {
+    try { localStorage.setItem('milojFavs', JSON.stringify([...this.favs])); }
+    catch {}
+  }
+  toggleFav(songId) {
+    if (this.favs.has(songId)) this.favs.delete(songId);
+    else                       this.favs.add(songId);
+    this._saveFavs();
+    this._updateFavUI(songId);
+  }
+  _updateFavUI(songId) {
+    const isFav = this.favs.has(songId);
+    if (this.expandedFav) {
+      this.expandedFav.textContent = isFav ? '❤️' : '♥';
+      this.expandedFav.classList.toggle('active', isFav);
+    }
+  }
+
+  /* ===== Click y arrastre en barras de progreso ===== */
+  _bindProgressClick(barEl, callback) {
+    if (!barEl) return;
+    const seek = e => {
+      const rect = barEl.getBoundingClientRect();
+      const pct  = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      callback(pct * this.dur);
+    };
+    barEl.addEventListener('click', seek);
+  }
+
+  _bindVolumeClick(barEl) {
+    if (!barEl) return;
+    barEl.addEventListener('click', e => {
+      const rect = barEl.getBoundingClientRect();
+      const pct  = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      this.setVolume(Math.round(pct * 100));
+    });
+  }
+
+  /* ===== Flotante libremente arrastrable ===== */
+  _initDraggable() {
+    const el = this.floating;
+    if (!el) return;
+    let sx=0, sy=0, ox=0, oy=0, isDragging=false;
+    const header = el.querySelector('.float-drag-bar') || el;
+
+    header.addEventListener('mousedown', e => {
+      isDragging = true;
+      sx = e.clientX; sy = e.clientY;
+      const rect = el.getBoundingClientRect();
+      ox = rect.left; oy = rect.top;
+      el.style.transition = 'none';
+      e.preventDefault();
+    });
+    document.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      const dx = e.clientX - sx;
+      const dy = e.clientY - sy;
+      el.style.left  = Math.max(10, Math.min(window.innerWidth - 240, ox + dx)) + 'px';
+      el.style.top   = Math.max(10, Math.min(window.innerHeight - 300, oy + dy)) + 'px';
+      el.style.right = 'auto';
+    });
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      el.style.transition = '';
+    });
+
+    // Touch support para celulares/tablets
+    header.addEventListener('touchstart', e => {
+      const t = e.touches[0];
+      isDragging = true;
+      sx = t.clientX; sy = t.clientY;
+      const rect = el.getBoundingClientRect();
+      ox = rect.left; oy = rect.top;
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (!isDragging) return;
+      const t = e.touches[0];
+      el.style.left  = (ox + t.clientX - sx) + 'px';
+      el.style.top   = (oy + t.clientY - sy) + 'px';
+      el.style.right = 'auto';
+    }, { passive: true });
+    document.addEventListener('touchend', () => { isDragging = false; });
+  }
+
+  /* ===== Enlace de todos los botones y controles ===== */
+  _bindAll() {
+    // Dock
+    this.dockPlayBtn?.addEventListener('click',   () => this.togglePlay());
+    this.dockPrev?.addEventListener('click',      () => this.prev());
+    this.dockNext?.addEventListener('click',      () => this.next());
+    this.btnDockFloat?.addEventListener('click',  () => this.setMode('floating'));
+    this.btnDockExpand?.addEventListener('click', () => this.setMode('expanded'));
+    this._bindProgressClick(this.dockProgressBar, s => this.seekTo(s));
+    this._bindVolumeClick(this.dockVolumeBar);
+
+    // Floating
+    this.floatPlayBtn?.addEventListener('click',   () => this.togglePlay());
+    this.floatPrev?.addEventListener('click',      () => this.prev());
+    this.floatNext?.addEventListener('click',      () => this.next());
+    this.btnFloatDock?.addEventListener('click',   () => this.setMode('dock'));
+    this.btnFloatExpand?.addEventListener('click', () => this.setMode('expanded'));
+    this._bindProgressClick(this.floatBar, s => this.seekTo(s));
+
+    // Expanded 3D
+    this.expandedPlay?.addEventListener('click',    () => this.togglePlay());
+    this.expandedPrev?.addEventListener('click',    () => this.prev());
+    this.expandedNext?.addEventListener('click',    () => this.next());
+    this.expandedShuf?.addEventListener('click',    () => {
+      this.shuffle = !this.shuffle;
+      this.expandedShuf.style.opacity = this.shuffle ? '1' : '0.5';
+    });
+    this.expandedRep?.addEventListener('click',     () => {
+      this.repeat = !this.repeat;
+      this.expandedRep.style.opacity = this.repeat ? '1' : '0.5';
+    });
+    this.expandedFav?.addEventListener('click',     () => this.toggleFav(this.songs[this.index]?.id));
+    this.btnExpandClose?.addEventListener('click',  () => this.setMode('dock'));
+    this.btnExpandToFloat?.addEventListener('click',() => this.setMode('floating'));
+    this.btnFlipToKaraoke?.addEventListener('click',() => this.flipCard(true));
+    this.btnFlipBack?.addEventListener('click',     () => this.flipCard(false));
+    this.expandedDisk?.addEventListener('click',    () => this.flipCard(!this.flipped));
+    this._bindProgressClick(this.expandedProgBar, s => this.seekTo(s));
+    this._bindVolumeClick(this.expandedVolBar);
+
+    // Controles y barra de progreso en el reverso 3D (letras)
+    this._bindProgressClick(this.karaokeProgBar, s => this.seekTo(s));
+    this.karaokePrev?.addEventListener('click', () => this.prev());
+    this.karaokePlay?.addEventListener('click', () => this.togglePlay());
+    this.karaokeNext?.addEventListener('click', () => this.next());
+
+    // Click fuera para cerrar expanded
+    this.expanded?.addEventListener('click', e => {
+      if (e.target === this.expanded) this.setMode('dock');
+    });
+  }
+
+  /* ===== API pública ===== */
+  loadSong(index, autoPlay = true) {
+    this._loadTrack(index, autoPlay);
+  }
+
+  getSong() { return this.songs[this.index]; }
+  isActive(songId) { return this.songs[this.index]?.id === songId; }
+}
+
+window.MiloPlayer = MiloPlayer;

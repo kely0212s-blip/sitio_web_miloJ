@@ -1,0 +1,19 @@
+{
+  "name": "sitio-web-milo-j",
+  "version": "1.0.0",
+  "description": "Plataforma web moderna y responsiva para fans de Milo J con explorador de canciones, letras, historias, reproductor oficial incrustado y cursor interactivo en SVG.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "echo Static site ready for deployment"
+  },
+  "keywords": [
+    "milo-j",
+    "moron-166",
+    "musica",
+    "letras",
+    "fanbase"
+  ],
+  "author": "Fanbase Milo J",
+  "license": "MIT"
+}

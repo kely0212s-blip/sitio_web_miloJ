@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 320" fill="none">
+  <!-- Fondo suave celeste -->
+  <defs>
+    <linearGradient id="bgSnatch" x1="0" y1="0" x2="260" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+  <rect width="260" height="320" rx="24" fill="url(#bgSnatch)"/>
+
+  <!-- Brazos -->
+  <path d="M52 210 L30 318 L66 318 L76 250" fill="#f5d5b8" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M214 218 L226 318 L194 318 L186 252" fill="#f5d5b8" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
+
+  <!-- Remera blanca SNATCH con hombros verde salvia (Imagen 6) -->
+  <path d="M62 152 L28 214 L68 232 L64 318 L194 318 L192 232 L230 218 L200 152 C178 140, 158 136, 134 136 C106 136, 84 142, 62 152 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Hombros verde salvia / azul grisáceo -->
+  <path d="M64 152 L32 210 L62 222 L84 168 L104 142 C88 142, 74 146, 64 152 Z" fill="#7aa688" stroke="#0f172a" stroke-width="3"/>
+  <path d="M198 152 L226 214 L196 224 L176 168 L156 142 C174 142, 188 146, 198 152 Z" fill="#7aa688" stroke="#0f172a" stroke-width="3"/>
+
+  <!-- Borde cuello en V -->
+  <path d="M104 140 L128 164 L156 140" stroke="#7aa688" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 140 L128 164 L156 140" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Texto diagonal SNATCH -->
+  <g transform="translate(74, 182) rotate(32)" font-family="'Bebas Neue', Impact, sans-serif" font-weight="900" font-size="38" fill="#7aa688" stroke="#0f172a" stroke-width="2">
+    <text x="0" y="30">S</text>
+    <text x="20" y="34">N</text>
+    <text x="44" y="38">A</text>
+    <text x="68" y="42">T</text>
+    <text x="90" y="46">C</text>
+    <text x="114" y="50">H</text>
+  </g>
+
+  <!-- Cuello -->
+  <path d="M106 112 L104 144 C118 156, 140 156, 156 142 L152 112 Z" fill="#f5d5b8" stroke="#0f172a" stroke-width="3.5"/>
+
+  <!-- Cara minimalista (Imagen 6) -->
+  <path d="M84 74 C80 108, 94 134, 118 138 C142 140, 160 116, 162 84 C164 56, 146 38, 120 38 C96 38, 86 54, 84 74 Z" fill="#f5d5b8" stroke="#0f172a" stroke-width="3.8"/>
+
+  <!-- Oreja -->
+  <path d="M158 84 C168 82, 172 96, 164 106 C158 112, 152 108, 154 100" fill="#f5d5b8" stroke="#0f172a" stroke-width="3"/>
+
+  <!-- Pelo flequillo característico -->
+  <path d="M80 76 C78 46, 98 26, 128 26 C156 26, 170 46, 166 76 C156 66, 142 64, 126 66 C106 68, 92 72, 80 76 Z" fill="#0f172a" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <!-- Cejas con corte característico -->
+  <path d="M90 82 L106 84" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M122 83 L134 81" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M140 80 L145 79" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+</svg>

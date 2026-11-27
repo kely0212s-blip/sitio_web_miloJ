@@ -1,0 +1,171 @@
+<svg viewBox="0 0 800 1200" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Filtros de grano / acuarela analógica vintage -->
+    <filter id="vintageGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
+      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.07 0" />
+      <feBlend mode="multiply" in="SourceGraphic" result="blend" />
+    </filter>
+
+    <!-- Gradiente de cielo vintage atardecer anime -->
+    <linearGradient id="aestheticSky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#181c2e" />
+      <stop offset="35%" stop-color="#2a274c" />
+      <stop offset="65%" stop-color="#462f54" />
+      <stop offset="85%" stop-color="#6b3a52" />
+      <stop offset="100%" stop-color="#221e38" />
+    </linearGradient>
+
+    <!-- Resplandor celestial -->
+    <radialGradient id="sunGlow" cx="60%" cy="30%" r="50%">
+      <stop offset="0%" stop-color="#ffb088" stop-opacity="0.4" />
+      <stop offset="50%" stop-color="#f472b6" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#2a274c" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Gradiente cabello azul/negro estilo anime como en la imagen de referencia -->
+    <linearGradient id="hairGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+
+    <!-- Piel acuarela cálida -->
+    <linearGradient id="skinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fed7aa" />
+      <stop offset="70%" stop-color="#fdba74" />
+      <stop offset="100%" stop-color="#fb923c" />
+    </linearGradient>
+
+    <!-- Auriculares retro / vintage -->
+    <linearGradient id="headphoneGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="70%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#94a3b8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Fondo base acuarela estética -->
+  <rect width="800" height="1200" fill="url(#aestheticSky)" />
+  <circle cx="480" cy="360" r="450" fill="url(#sunGlow)" />
+
+  <!-- Nubes de acuarela y destellos estéticos vintage -->
+  <g opacity="0.35">
+    <ellipse cx="200" cy="200" rx="180" ry="60" fill="#f472b6" filter="blur(40px)" />
+    <ellipse cx="600" cy="450" rx="220" ry="80" fill="#38bdf8" filter="blur(50px)" />
+    <ellipse cx="350" cy="750" rx="260" ry="90" fill="#fb923c" filter="blur(60px)" />
+  </g>
+
+  <!-- Estrellitas y partículas anime flotantes -->
+  <g fill="#ffffff" opacity="0.6">
+    <circle cx="120" cy="150" r="2.5" />
+    <circle cx="280" cy="90" r="1.5" />
+    <circle cx="680" cy="180" r="3" />
+    <circle cx="720" cy="290" r="2" />
+    <circle cx="160" cy="420" r="2" />
+    <circle cx="640" cy="620" r="2.5" />
+    <circle cx="220" cy="880" r="3" />
+    <polygon points="680,140 683,148 691,151 683,154 680,162 677,154 669,151 677,148" fill="#fef08a" opacity="0.8" />
+    <polygon points="140,310 142,317 149,319 142,321 140,328 138,321 131,319 138,317" fill="#38bdf8" opacity="0.8" />
+  </g>
+
+  <!-- ====================================================================
+       PERSONAJE: MILO J ANIME CON AURICULARES (ESTILO WATERCOLOR SKETCH)
+       Inspirado directamente en la imagen de referencia del usuario
+       ==================================================================== -->
+  <g id="miloAnimeCharacter" transform="translate(140, 160)">
+    <!-- Cuello y hombros -->
+    <path d="M180 520 L200 400 L320 400 L360 520 L480 680 L60 680 Z" fill="url(#skinGrad)" opacity="0.9" />
+    
+    <!-- Camiseta blanca estética -->
+    <path d="M120 620 C180 570, 340 570, 420 620 L480 780 L60 780 Z" fill="#f8fafc" stroke="#64748b" stroke-width="2.5" stroke-linejoin="round" />
+    <path d="M220 590 C250 630, 290 630, 320 590" stroke="#94a3b8" stroke-width="2" fill="none" />
+
+    <!-- Clavícula y sombras cuello acuarela -->
+    <path d="M240 450 C250 490, 270 510, 270 530" stroke="#ea580c" stroke-width="2" opacity="0.4" fill="none" />
+    <path d="M190 580 C230 600, 250 610, 270 610" stroke="#ea580c" stroke-width="2.5" opacity="0.3" fill="none" />
+    <path d="M350 580 C310 600, 290 610, 270 610" stroke="#ea580c" stroke-width="2.5" opacity="0.3" fill="none" />
+
+    <!-- Mandíbula y Rostro mirando de perfil 3/4 -->
+    <path d="M140 260 
+             C130 360, 190 470, 280 470 
+             C350 470, 410 390, 410 270 
+             C410 160, 350 110, 270 110 
+             C180 110, 150 180, 140 260 Z" 
+          fill="url(#skinGrad)" 
+          stroke="#475569" 
+          stroke-width="2.5" />
+
+    <!-- Ojo anime nostálgico / estético (mirando hacia el lado como en la foto) -->
+    <g transform="translate(185, 260)">
+      <!-- Sombra cuenca -->
+      <path d="M5 5 Q 35 -15 65 5" stroke="#334155" stroke-width="3" stroke-linecap="round" fill="none" />
+      <path d="M15 10 Q 35 30 55 10" stroke="#64748b" stroke-width="2" stroke-linecap="round" fill="none" />
+      <!-- Iris acuarela gris-azul profundo -->
+      <ellipse cx="35" cy="8" rx="16" ry="14" fill="#1e293b" />
+      <ellipse cx="36" cy="10" rx="12" ry="10" fill="#38bdf8" opacity="0.75" />
+      <circle cx="32" cy="5" r="4.5" fill="#ffffff" />
+      <circle cx="42" cy="12" r="2" fill="#ffffff" />
+      <!-- Pestañas finas estilo boceto -->
+      <path d="M50 -8 L62 -18" stroke="#334155" stroke-width="2.5" stroke-linecap="round" />
+      <path d="M35 -11 L42 -22" stroke="#334155" stroke-width="2.5" stroke-linecap="round" />
+    </g>
+
+    <!-- Nariz sutil anime -->
+    <path d="M155 280 L145 320 L160 325" stroke="#ea580c" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.6" />
+
+    <!-- Labios sutiles pensativos -->
+    <path d="M165 370 Q 185 375 205 368" stroke="#e11d48" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.7" />
+    <path d="M180 385 Q 190 387 200 385" stroke="#ea580c" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.5" />
+
+    <!-- Rubor / Sonrojo en acuarela de las mejillas -->
+    <ellipse cx="190" cy="330" rx="35" ry="14" fill="#fb7185" opacity="0.35" filter="blur(6px)" />
+
+    <!-- ====================================================================
+         CABELLO ANIME AZULADO / DESPEINADO CON TEXTURA (COMO EN LA IMAGEN)
+         ==================================================================== -->
+    <g fill="url(#hairGrad)" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round">
+      <!-- Mechones traseros -->
+      <path d="M140 160 C90 140, 50 200, 80 290 C50 330, 70 410, 120 420 C100 360, 120 280, 140 260 Z" />
+      <path d="M80 180 C60 120, 100 80, 160 70 C120 90, 90 140, 80 180 Z" />
+
+      <!-- Mechones superiores al viento -->
+      <path d="M160 70 C180 20, 250 10, 310 30 C270 40, 240 70, 220 90 Z" />
+      <path d="M300 25 C340 5, 410 20, 440 70 C400 65, 360 80, 330 100 Z" />
+      <path d="M430 65 C480 60, 530 110, 520 180 C480 150, 450 150, 420 160 Z" />
+
+      <!-- Flequillo frontal característico -->
+      <path d="M150 170 C170 190, 200 240, 190 260 C180 230, 170 200, 150 170 Z" fill="#93c5fd" />
+      <path d="M190 150 C230 190, 270 240, 260 270 C240 220, 220 180, 190 150 Z" />
+      <path d="M260 140 C300 180, 350 230, 340 250 C320 200, 300 170, 260 140 Z" fill="#60a5fa" />
+    </g>
+
+    <!-- ====================================================================
+         AURICULARES RETRO BLANCOS/GRISES (COMO EN LA FOTO DE REFERENCIA)
+         ==================================================================== -->
+    <g id="retroHeadphones">
+      <!-- Diadema sobre la cabeza -->
+      <path d="M160 130 C200 40, 380 40, 430 140" stroke="url(#headphoneGrad)" stroke-width="26" stroke-linecap="round" fill="none" />
+      <path d="M160 130 C200 40, 380 40, 430 140" stroke="#475569" stroke-width="2.5" stroke-linecap="round" fill="none" />
+      <path d="M175 130 C210 55, 365 55, 415 140" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.7" />
+
+      <!-- Almohadilla del auricular derecho (sobre la oreja) -->
+      <g transform="translate(350, 190) rotate(15)">
+        <!-- Sombra auricular -->
+        <rect x="0" y="0" width="75" height="150" rx="36" fill="#0f172a" opacity="0.3" transform="translate(6, 6)" />
+        <!-- Copa exterior -->
+        <rect x="0" y="0" width="75" height="150" rx="36" fill="url(#headphoneGrad)" stroke="#334155" stroke-width="3" />
+        <!-- Detalle acolchado interior -->
+        <rect x="10" y="14" width="55" height="122" rx="26" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+        <!-- Eje metálico -->
+        <rect x="26" y="-18" width="22" height="26" rx="4" fill="#64748b" stroke="#334155" stroke-width="2" />
+        <circle cx="37" cy="75" r="14" fill="#cbd5e1" stroke="#475569" stroke-width="2" />
+        <text x="37" y="79" font-family="'Space Grotesk', sans-serif" font-size="10" font-weight="900" fill="#ea580c" text-anchor="middle">166</text>
+      </g>
+
+      <!-- Cable del auricular cayendo vintage hacia el pecho -->
+      <path d="M380 340 C370 410, 350 490, 340 680" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" fill="none" />
+      <path d="M380 340 C370 410, 350 490, 340 680" stroke="#64748b" stroke-width="1.2" stroke-linecap="round" fill="none" />
+    </g>
+  </g>
+</svg>

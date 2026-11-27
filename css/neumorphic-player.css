@@ -1,0 +1,30 @@
+/* neumorphic-player.css — estilos complementarios heredados */
+/* Los estilos principales del reproductor están en main.css  */
+
+/* Anillo de progreso circular */
+.ring-fill {
+  stroke: var(--dyn-ring, #e63946);
+  transition: stroke-dashoffset 0.5s linear, stroke 0.5s ease;
+}
+
+/* Efecto de disco spinning: manejado en main.css */
+
+/* Pulso del botón play en el dock cuando reproduce */
+#dockPlayBtn.is-playing {
+  animation: playBtnPulse 1.4s ease-in-out infinite;
+}
+@keyframes playBtnPulse {
+  0%,100% { box-shadow: 0 4px 16px rgba(230,57,70,0.45); }
+  50%      { box-shadow: 0 4px 28px rgba(230,57,70,0.8); }
+}
+
+/* Mascota en el reproductor flotante */
+#floatMascotWrap,
+#expandedMascotWrap {
+  position: relative;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Texto del toast adaptado a colores dinámicos */
+.toast { border-left-color: var(--dyn-accent, #e63946); }

@@ -1,0 +1,171 @@
+/**
+ * ====================================================================
+ * VINTAGE AESTHETIC SOUND EFFECTS ENGINE (Web Audio API)
+ * ====================================================================
+ * Generador nativo de efectos de sonido interactivos:
+ * - Pop de burbuja vintage para clics y navegación
+ * - Crunch para los mordiscos del cursor de zanahoria
+ * - Whoosh 3D para el giro (flip) del reproductor
+ * - Chime celestial para favoritos y acciones exitosas
+ * Cero dependencias externas y latencia ultra baja.
+ */
+
+class SoundEffectsEngine {
+  constructor() {
+    this.audioCtx = null;
+    this.muted = false;
+    this.initContextOnFirstGesture();
+  }
+
+  initContextOnFirstGesture() {
+    const unlock = () => {
+      if (!this.audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          this.audioCtx = new AudioContext();
+        }
+      } else if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume();
+      }
+      window.removeEventListener('click', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+
+    window.addEventListener('click', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+  }
+
+  ensureContext() {
+    if (!this.audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        this.audioCtx = new AudioContext();
+      }
+    }
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume();
+    }
+  }
+
+  // Sonido de Pop / Clic burbuja vintage
+  playPop(freq = 600, duration = 0.08) {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.8, this.audioCtx.currentTime + duration);
+
+      gain.gain.setValueAtTime(0.15, this.audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+
+      osc.start();
+      osc.stop(this.audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  // Sonido de mordisco crunch para la zanahoria
+  playCrunch() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      const bufferSize = this.audioCtx.sampleRate * 0.06;
+      const buffer = this.audioCtx.createBuffer(1, bufferSize, this.audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+      }
+
+      const noise = this.audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1400;
+      filter.Q.value = 3.0;
+
+      const gain = this.audioCtx.createGain();
+      gain.gain.setValueAtTime(0.22, this.audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, this.audioCtx.currentTime + 0.06);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.audioCtx.destination);
+
+      noise.start();
+    } catch (e) {}
+  }
+
+  // Sonido de giro 3D (Whoosh)
+  playFlip() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, this.audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(540, this.audioCtx.currentTime + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(320, this.audioCtx.currentTime + 0.25);
+
+      gain.gain.setValueAtTime(0.02, this.audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.18, this.audioCtx.currentTime + 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.25);
+
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+
+      osc.start();
+      osc.stop(this.audioCtx.currentTime + 0.25);
+    } catch (e) {}
+  }
+
+  // Sonido Chime para Favorito / Éxito
+  playChime() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      const notes = [523.25, 659.25, 783.99, 1046.50]; // Acorde C mayor
+      notes.forEach((freq, idx) => {
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime + idx * 0.05);
+
+        gain.gain.setValueAtTime(0.08, this.audioCtx.currentTime + idx * 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + idx * 0.05 + 0.35);
+
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+
+        osc.start(this.audioCtx.currentTime + idx * 0.05);
+        osc.stop(this.audioCtx.currentTime + idx * 0.05 + 0.35);
+      });
+    } catch (e) {}
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+}
+
+// Instancia global
+window.soundFX = new SoundEffectsEngine();

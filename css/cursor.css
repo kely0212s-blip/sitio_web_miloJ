@@ -1,0 +1,145 @@
+/* ====================================================================
+   MILO J - CUSTOM CARROT CURSOR SYSTEM (STICKER & SPRING PHYSICS)
+   Hotspot exacto: bottom-center (punta inferior naranja)
+   4 Fases de mordisco en el medio + inercia fluida de hojas + migas
+   ==================================================================== */
+
+@media (pointer: fine) and (hover: hover) {
+  html,
+  body,
+  a,
+  button,
+  input,
+  textarea,
+  select,
+  label,
+  [role="button"],
+  .clickable,
+  .track-row,
+  .era-chip,
+  .tab-btn,
+  .album-card,
+  .lyric-line {
+    cursor: none !important;
+  }
+}
+
+/* Contenedor anclado exactamente en (mouseX, mouseY) */
+.carrot-cursor-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none !important;
+  z-index: 999999;
+  will-change: transform;
+  display: none;
+}
+
+/* Offset para que el pico superior naranja quede en (0, 0) = top-center */
+.carrot-cursor-graphic {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 46px;
+  height: 56px;
+  transform: translate(-50%, -3%);
+  pointer-events: none !important;
+  user-select: none;
+}
+
+/* Capa interna que escala/rebota desde el pico superior (50% 3%) */
+.carrot-cursor-inner {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 3%;
+  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.28));
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none !important;
+}
+
+/* Hover sobre elementos clickeables */
+.carrot-cursor-inner.is-hovering {
+  transform: scale(1.12);
+}
+
+/* Compresión rápida al morder */
+.carrot-cursor-inner.is-crunching {
+  animation: carrotCrunch 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes carrotCrunch {
+  0%   { transform: scale(1, 1); }
+  40%  { transform: scale(1.14, 0.84); }
+  100% { transform: scale(1, 1); }
+}
+
+/* Aparición con rebote suave de la nueva zanahoria desde la punta */
+.carrot-cursor-inner.bounce-respawn {
+  animation: carrotBounceIn 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes carrotBounceIn {
+  0%   { transform: scale(0.25) translateY(8px); opacity: 0.4; }
+  55%  { transform: scale(1.22, 0.92) translateY(-2px); opacity: 1; }
+  80%  { transform: scale(0.94, 1.06); }
+  100% { transform: scale(1, 1); opacity: 1; }
+}
+
+/* Caída graciosa del ramillete de hojas en Fase 4 */
+.leaves-falling-clone {
+  position: fixed;
+  width: 46px;
+  height: 30px;
+  transform: translate(-50%, -100%);
+  pointer-events: none !important;
+  z-index: 999998;
+  animation: leavesGracefulFall 0.88s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.25));
+}
+
+@keyframes leavesGracefulFall {
+  0% {
+    transform: translate(-50%, -100%) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  30% {
+    transform: translate(calc(-50% + 12px), calc(-100% + 18px)) rotate(28deg) scale(0.98);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(calc(-50% - 8px), calc(-100% + 68px)) rotate(-22deg) scale(0.9);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(calc(-50% + 10px), calc(-100% + 135px)) rotate(45deg) scale(0.75);
+    opacity: 0;
+  }
+}
+
+/* Migas diminutas cayendo por gravedad en cada mordisco */
+.carrot-crumb-particle {
+  position: fixed;
+  pointer-events: none !important;
+  z-index: 999997;
+  border-radius: 45% 55% 60% 40%;
+  border: 1px solid rgba(15, 23, 42, 0.35);
+  will-change: transform, opacity;
+  animation: crumbGravityFall 0.62s cubic-bezier(0.32, 0, 0.67, 0.65) forwards;
+}
+
+@keyframes crumbGravityFall {
+  0% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(calc(var(--dx) * 0.45), -8px) scale(1.05) rotate(calc(var(--rot) * 0.3));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0.35) rotate(var(--rot));
+    opacity: 0;
+  }
+}
