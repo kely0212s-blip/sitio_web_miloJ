@@ -154,6 +154,8 @@ class MiloPlayer {
     this.karaokePrev      = $('karaokePrev');
     this.karaokePlay      = $('karaokePlay');
     this.karaokeNext      = $('karaokeNext');
+    this.btnLyricMinus    = $('btnLyricSyncMinus');
+    this.btnLyricPlus     = $('btnLyricSyncPlus');
   }
 
   /* ===== YouTube API ===== */
@@ -470,8 +472,13 @@ class MiloPlayer {
 
   next() {
     let ni = this.index + 1;
-    if (this.shuffle) ni = Math.floor(Math.random() * this.songs.length);
-    if (ni >= this.songs.length) ni = 0;
+    if (this.shuffle && this.songs.length > 1) {
+      do {
+        ni = Math.floor(Math.random() * this.songs.length);
+      } while (ni === this.index);
+    } else if (ni >= this.songs.length) {
+      ni = 0;
+    }
     this._loadTrack(ni, true);
   }
 
@@ -589,15 +596,17 @@ class MiloPlayer {
 
   /* ===== UI states ===== */
   _updatePlayUI(isPlaying) {
-    const playIcon = isPlaying ? '⏸' : '▶';
+    const playSvgSm = isPlaying
+      ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+      : '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
     const playSvg = isPlaying
-      ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
-      : '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
+      ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+      : '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
 
-    if (this.dockPlayBtn)   this.dockPlayBtn.innerHTML  = playIcon;
-    if (this.floatPlayBtn)  this.floatPlayBtn.innerHTML = playIcon;
+    if (this.dockPlayBtn)   this.dockPlayBtn.innerHTML  = playSvgSm;
+    if (this.floatPlayBtn)  this.floatPlayBtn.innerHTML = playSvgSm;
     if (this.expandedPlay)  this.expandedPlay.innerHTML = playSvg;
-    if (this.karaokePlay)   this.karaokePlay.innerHTML  = playIcon;
+    if (this.karaokePlay)   this.karaokePlay.innerHTML  = playSvgSm;
 
     if (this.floatDisk) {
       if (isPlaying) this.floatDisk.classList.add('spinning');
@@ -634,40 +643,64 @@ class MiloPlayer {
 
   async _fetchSyncedLyrics(song) {
     try {
+      // Esperar brevemente metadata del MP3 para conocer su duración exacta
+      if (this.usingLocalAudio && (!this.audioEl.duration || isNaN(this.audioEl.duration))) {
+        await new Promise(resolve => {
+          const done = () => resolve();
+          this.audioEl.addEventListener('loadedmetadata', done, { once: true });
+          setTimeout(done, 1200);
+        });
+      }
+
+      const targetDur = Math.round(
+        (this.usingLocalAudio && this.audioEl.duration && !isNaN(this.audioEl.duration))
+          ? this.audioEl.duration
+          : (this.dur || 0)
+      );
+
       const cleanTitle = (song.title || '')
         .replace(/Milo J:\s*/i, '')
         .replace(/Music Sessions,\s*Vol\.\s*/i, 'Bzrp Music Sessions ')
         .trim();
 
-      const urls = [
-        `https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(cleanTitle)}`,
-        `https://lrclib.net/api/search?q=${encodeURIComponent('Milo J ' + cleanTitle)}`
+      const searchQueries = [
+        `Milo J ${cleanTitle}`,
+        cleanTitle
       ];
 
-      let record = null;
-      for (const url of urls) {
-        const res = await fetch(url);
+      let candidates = [];
+      for (const q of searchQueries) {
+        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
         if (!res.ok) continue;
         const data = await res.json();
-        if (Array.isArray(data)) {
-          record = data.find(item => item.syncedLyrics) || data.find(item => item.plainLyrics) || null;
-        } else if (data && (data.syncedLyrics || data.plainLyrics)) {
-          record = data;
+        if (Array.isArray(data) && data.length > 0) {
+          candidates = candidates.concat(data);
         }
-        if (record) break;
       }
 
-      if (!record) return;
+      // Filtrar solo resultados de Milo J / Bizarrap que tengan letra sincronizada real
+      const validSynced = candidates.filter(item => {
+        if (!item || !item.syncedLyrics) return false;
+        const artist = (item.artistName || '').toLowerCase();
+        return artist.includes('milo') || artist.includes('bizarrap');
+      });
 
-      let parsed = [];
-      if (record.syncedLyrics) {
-        parsed = this._parseLRC(record.syncedLyrics);
-      } else if (record.plainLyrics) {
-        const lines = record.plainLyrics.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        const step = (this.dur || 160) / Math.max(lines.length, 1);
-        parsed = lines.map((text, idx) => ({ time: +(idx * step).toFixed(2), text }));
+      if (!validSynced.length) return;
+
+      // Elegir la versión cuya duración coincida mejor con el MP3 real
+      validSynced.sort((a, b) => {
+        const da = targetDur > 0 && a.duration ? Math.abs(a.duration - targetDur) : 999;
+        const db = targetDur > 0 && b.duration ? Math.abs(b.duration - targetDur) : 999;
+        return da - db;
+      });
+
+      const best = validSynced[0];
+      if (targetDur > 0 && best.duration && Math.abs(best.duration - targetDur) > 22) {
+        // Si la diferencia de duración es muy grande (remix/versión distinta), no sobrescribir
+        return;
       }
 
+      const parsed = this._parseLRC(best.syncedLyrics);
       if (parsed.length > 0) {
         song.timedLyrics = parsed;
         if (this.songs[this.index]?.id === song.id) {
@@ -709,9 +742,11 @@ class MiloPlayer {
     const lyrics = song?.timedLyrics || [];
     if (!lyrics.length) return;
 
+    const adjustedTime = Math.max(0, currentTime + (song._lyricOffset || 0));
+
     let activeIdx = -1;
     for (let i = lyrics.length - 1; i >= 0; i--) {
-      if (currentTime >= lyrics[i].time) {
+      if (adjustedTime >= lyrics[i].time) {
         activeIdx = i;
         break;
       }
@@ -768,10 +803,12 @@ class MiloPlayer {
     catch {}
   }
   toggleFav(songId) {
+    if (!songId) return;
     if (this.favs.has(songId)) this.favs.delete(songId);
     else                       this.favs.add(songId);
     this._saveFavs();
     this._updateFavUI(songId);
+    document.dispatchEvent(new CustomEvent('favoritesChanged', { detail: { songId } }));
   }
   _updateFavUI(songId) {
     const isFav = this.favs.has(songId);
@@ -872,13 +909,28 @@ class MiloPlayer {
     this.expandedNext?.addEventListener('click',    () => this.next());
     this.expandedShuf?.addEventListener('click',    () => {
       this.shuffle = !this.shuffle;
-      this.expandedShuf.style.opacity = this.shuffle ? '1' : '0.5';
+      this.expandedShuf.classList.toggle('is-active', this.shuffle);
+      if (window.soundFX?.playPop) window.soundFX.playPop(this.shuffle ? 720 : 480);
+      if (window.showToast) {
+        window.showToast(this.shuffle ? '🔀 Modo aleatorio activado' : 'Modo aleatorio desactivado', this.shuffle ? 'success' : 'info');
+      }
     });
     this.expandedRep?.addEventListener('click',     () => {
       this.repeat = !this.repeat;
-      this.expandedRep.style.opacity = this.repeat ? '1' : '0.5';
+      this.expandedRep.classList.toggle('is-active', this.repeat);
+      if (window.soundFX?.playPop) window.soundFX.playPop(this.repeat ? 720 : 480);
+      if (window.showToast) {
+        window.showToast(this.repeat ? '🔁 Repetir canción activado' : 'Repetir canción desactivado', this.repeat ? 'success' : 'info');
+      }
     });
-    this.expandedFav?.addEventListener('click',     () => this.toggleFav(this.songs[this.index]?.id));
+    this.expandedFav?.addEventListener('click',     () => {
+      const id = this.songs[this.index]?.id;
+      this.toggleFav(id);
+      if (window.showToast && id) {
+        const isFav = this.favs.has(id);
+        window.showToast(isFav ? '¡Añadida a Me Encantan! ❤️' : 'Quitada de Me Encantan', isFav ? 'success' : 'info');
+      }
+    });
     this.btnExpandClose?.addEventListener('click',  () => this.setMode('dock'));
     this.btnExpandToFloat?.addEventListener('click',() => this.setMode('floating'));
     this.btnFlipToKaraoke?.addEventListener('click',() => this.flipCard(true));
@@ -889,6 +941,20 @@ class MiloPlayer {
 
     // Controles y barra de progreso en el reverso 3D (letras)
     this._bindProgressClick(this.karaokeProgBar, s => this.seekTo(s));
+    this.btnLyricMinus?.addEventListener('click', () => {
+      const s = this.songs[this.index];
+      if (!s) return;
+      s._lyricOffset = (s._lyricOffset || 0) - 1;
+      this._syncKaraoke(this.time);
+      if (window.showToast) window.showToast(`Sincronización: ${s._lyricOffset > 0 ? '+' : ''}${s._lyricOffset}s`, 'info');
+    });
+    this.btnLyricPlus?.addEventListener('click', () => {
+      const s = this.songs[this.index];
+      if (!s) return;
+      s._lyricOffset = (s._lyricOffset || 0) + 1;
+      this._syncKaraoke(this.time);
+      if (window.showToast) window.showToast(`Sincronización: ${s._lyricOffset > 0 ? '+' : ''}${s._lyricOffset}s`, 'info');
+    });
     this.karaokePrev?.addEventListener('click', () => this.prev());
     this.karaokePlay?.addEventListener('click', () => this.togglePlay());
     this.karaokeNext?.addEventListener('click', () => this.next());

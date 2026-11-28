@@ -291,12 +291,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!window.miloPlayer) return;
     if (window.soundFX?.playPop) window.soundFX.playPop(800);
     window.miloPlayer.shuffle = true;
+    document.getElementById('expandedShuffle')?.classList.add('is-active');
     window.miloPlayer.next();
     renderTrackList();
     showToast('🔀 Modo aleatorio activado', 'success');
   });
 
-  document.addEventListener('trackChanged', () => renderTrackList());
+  document.addEventListener('trackChanged', () => {
+    renderTrackList();
+    renderEncantan();
+  });
+  document.addEventListener('favoritesChanged', () => {
+    renderTrackList();
+    renderEncantan();
+  });
 
   /* =====================================================================
      ÁLBUMES — botones de reproducción
@@ -399,6 +407,115 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* =====================================================================
+     ME ENCANTAN (TOP 1 ORO, TOP 2 PLATA, TOP 3 BRONCE + FAVORITAS ROJAS)
+     ===================================================================== */
+  const encantanList = document.getElementById('encantanList');
+
+  function renderEncantan() {
+    if (!encantanList) return;
+    const favIds = window.miloPlayer?.favs ? [...window.miloPlayer.favs] : [];
+    const favSongs = favIds.map(id => songs.find(s => s.id === id)).filter(Boolean);
+
+    if (!favSongs.length) {
+      encantanList.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">❤️</div>
+          <h3>Todavía no tienes canciones en Me Encantan</h3>
+          <p>Toca el corazón ♥ en cualquier canción y aparecerá aquí en tu Top 1, Top 2, Top 3 y favoritas.</p>
+        </div>`;
+      return;
+    }
+
+    const activeSongId = window.miloPlayer?.getSong()?.id;
+    const isActuallyPlaying = !!window.miloPlayer?.hasStarted;
+
+    let html = '';
+    favSongs.forEach((song, idx) => {
+      const rank = idx + 1;
+      const isPlayingThis = song.id === activeSongId && isActuallyPlaying;
+      const coverSrc = song.coverUrl || '';
+
+      let tierClass = 'encantan-liked';
+      let medalHTML = '';
+      if (rank === 1) {
+        tierClass = 'encantan-top-1';
+        medalHTML = `<div class="encantan-medal" title="Top 1"><span>🥇</span><span class="encantan-rank-label">TOP 1</span></div>`;
+      } else if (rank === 2) {
+        tierClass = 'encantan-top-2';
+        medalHTML = `<div class="encantan-medal" title="Top 2"><span>🥈</span><span class="encantan-rank-label">TOP 2</span></div>`;
+      } else if (rank === 3) {
+        tierClass = 'encantan-top-3';
+        medalHTML = `<div class="encantan-medal" title="Top 3"><span>🥉</span><span class="encantan-rank-label">TOP 3</span></div>`;
+      }
+
+      if (rank === 4) {
+        html += `<div class="encantan-section-divider">❤️ Tus otras Me Encantan</div>`;
+      }
+
+      html += `
+        <div class="encantan-card ${tierClass} ${isPlayingThis ? 'is-playing-encantan playing' : ''}" data-id="${song.id}" role="button" tabindex="0">
+          ${medalHTML}
+          <div class="track-cover">
+            <div class="track-cover-fallback" style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:'Bebas Neue',sans-serif;font-size:0.82rem;line-height:1;">
+              <span>💿</span><span>${(song.album || 'MJ').slice(0, 4).toUpperCase()}</span>
+            </div>
+            ${coverSrc
+              ? `<img src="${coverSrc}" alt="${song.title}" loading="lazy" class="${song.coverCrop ? 'cover-crop-spotify' : ''}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.style.display='none';" />`
+              : ''
+            }
+            <div class="track-cover-play-overlay">▶</div>
+          </div>
+
+          <div class="track-info">
+            <div class="track-title">${song.title}</div>
+            <div class="track-meta">
+              <span class="track-era-badge">${song.album}</span>
+              <span>•</span>
+              <span>${song.year}</span>
+            </div>
+          </div>
+
+          <div class="track-right">
+            <div class="track-equalizer" aria-hidden="true">
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+            </div>
+            <span class="track-duration">${song.duration}</span>
+            <button class="btn-track-fav active" data-remove-fav="${song.id}" title="Quitar de Me Encantan" aria-label="Quitar de Me Encantan">❤️</button>
+          </div>
+        </div>
+      `;
+    });
+
+    encantanList.innerHTML = html;
+
+    encantanList.querySelectorAll('.encantan-card').forEach(card => {
+      card.addEventListener('click', e => {
+        if (e.target.closest('[data-remove-fav]')) return;
+        const songId = card.getAttribute('data-id');
+        const idx = songs.findIndex(s => s.id === songId);
+        if (idx === -1 || !window.miloPlayer) return;
+        if (window.soundFX?.playPop) window.soundFX.playPop(620);
+        window.miloPlayer.loadSong(idx, true);
+        window.miloPlayer.setMode('expanded');
+        renderEncantan();
+      });
+    });
+
+    encantanList.querySelectorAll('[data-remove-fav]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const songId = btn.getAttribute('data-remove-fav');
+        if (!window.miloPlayer) return;
+        window.miloPlayer.toggleFav(songId);
+        showToast('Quitada de Me Encantan', 'info');
+      });
+    });
+  }
+
+  /* =====================================================================
      INICIALIZACIÓN
      ===================================================================== */
   if (window.MiloPlayer) {
@@ -417,4 +534,5 @@ document.addEventListener('DOMContentLoaded', () => {
   renderTrackList();
   renderStories();
   renderNews();
+  renderEncantan();
 });

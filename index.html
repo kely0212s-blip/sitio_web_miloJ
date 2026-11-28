@@ -109,6 +109,9 @@
         <button class="tab-btn" data-tab="noticias">
           <span class="tab-emoji">📰</span> Noticias
         </button>
+        <button class="tab-btn" data-tab="encantan">
+          <span class="tab-emoji">❤️</span> Me Encantan
+        </button>
       </nav>
     </header>
 
@@ -184,7 +187,7 @@
 
         <!-- Botón flotante shuffle circular celeste -->
         <button class="btn-shuffle-float" id="btnShuffle" title="Reproducción aleatoria" aria-label="Modo aleatorio">
-          🔀
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
         </button>
       </section>
 
@@ -316,6 +319,20 @@
         </div>
       </section>
 
+      <!-- ============================================================
+           PESTAÑA 5: ME ENCANTAN (TOP 1 ORO, TOP 2 PLATA, TOP 3 BRONCE)
+           ============================================================ -->
+      <section class="spa-view" id="view-encantan">
+        <div class="encantan-header">
+          <div class="section-sticker-badge">✦ TU PODIO PERSONAL ✦</div>
+          <h2>Me Encantan</h2>
+          <p>Tus canciones favoritas ordenadas con medallas Top 1, Top 2 y Top 3</p>
+        </div>
+        <div class="encantan-list" id="encantanList">
+          <!-- Generado por JS -->
+        </div>
+      </section>
+
     </main>
 
   </div><!-- /appWrapper -->
@@ -343,9 +360,15 @@
       <!-- Controles centrales -->
       <div class="dock-controls">
         <div class="dock-buttons">
-          <button class="dock-btn" id="dockPrevBtn" title="Anterior">⏮</button>
-          <button class="dock-btn dock-btn-play" id="dockPlayBtn" title="Play / Pausa">▶</button>
-          <button class="dock-btn" id="dockNextBtn" title="Siguiente">⏭</button>
+          <button class="dock-btn" id="dockPrevBtn" title="Anterior">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+          </button>
+          <button class="dock-btn dock-btn-play" id="dockPlayBtn" title="Play / Pausa">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          </button>
+          <button class="dock-btn" id="dockNextBtn" title="Siguiente">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+          </button>
         </div>
         <div class="dock-progress-wrap">
           <span id="dockCurrent">0:00</span>
@@ -387,9 +410,13 @@
     <div class="mascot-wrap" id="floatMascotWrap"></div>
 
     <div class="float-top-controls">
-      <button class="btn-float-icon" id="btnFloatToDock" title="Pegar abajo">⤓</button>
+      <button class="btn-float-icon" id="btnFloatToDock" title="Pegar abajo">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
       <span style="font-size:0.72rem;font-weight:800;color:var(--accent-blue-dark);letter-spacing:0.08em;">MILO J</span>
-      <button class="btn-float-icon" id="btnFloatToExpand" title="Expandir">⤢</button>
+      <button class="btn-float-icon" id="btnFloatToExpand" title="Expandir">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
     </div>
 
     <div class="float-disk-wrap">
@@ -414,9 +441,15 @@
     </div>
 
     <div class="float-controls">
-      <button class="float-btn" id="floatPrev" title="Anterior">⏮</button>
-      <button class="float-btn float-btn-play" id="floatPlay" title="Play / Pausa">▶</button>
-      <button class="float-btn" id="floatNext" title="Siguiente">⏭</button>
+      <button class="float-btn" id="floatPrev" title="Anterior">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+      </button>
+      <button class="float-btn float-btn-play" id="floatPlay" title="Play / Pausa">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+      </button>
+      <button class="float-btn" id="floatNext" title="Siguiente">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+      </button>
     </div>
   </div>
 
@@ -504,7 +537,11 @@
               <div class="karaoke-screen-title" id="karaokeTitle">Canción</div>
               <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">Toca cualquier línea para saltar · Letra en vivo</div>
             </div>
-            <button class="btn-karaoke-back" id="btnFlipBack">✕ Volver</button>
+            <div style="display:flex;align-items:center;gap:0.35rem;">
+              <button class="btn-karaoke-back" id="btnLyricSyncMinus" title="Atrasar letra 1 segundo" style="padding:0.32rem 0.55rem;">-1s</button>
+              <button class="btn-karaoke-back" id="btnLyricSyncPlus" title="Adelantar letra 1 segundo" style="padding:0.32rem 0.55rem;">+1s</button>
+              <button class="btn-karaoke-back" id="btnFlipBack">✕ Volver</button>
+            </div>
           </div>
 
           <div class="karaoke-lyrics-scroll" id="karaokeLyrics"></div>
@@ -523,7 +560,9 @@
             <button class="karaoke-ctrl-btn" id="karaokePrev" title="Anterior">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
             </button>
-            <button class="karaoke-ctrl-btn karaoke-ctrl-play" id="karaokePlay" title="Play / Pausa">▶</button>
+            <button class="karaoke-ctrl-btn karaoke-ctrl-play" id="karaokePlay" title="Play / Pausa">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            </button>
             <button class="karaoke-ctrl-btn" id="karaokeNext" title="Siguiente">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
             </button>

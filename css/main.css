@@ -49,7 +49,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button { border: none; background: none; cursor: pointer; font-family: inherit; }
+button { border: none; background: none; cursor: pointer; font-family: inherit; -webkit-appearance: none; appearance: none; }
 img { max-width: 100%; display: block; }
 
 /* Scrollbar */
@@ -1209,6 +1209,21 @@ img { max-width: 100%; display: block; }
   transition: transform 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 .expanded-btn:hover { color: var(--accent-blue-dark); background: #ffffff; transform: scale(1.08); }
+.expanded-btn.is-active {
+  color: #ffffff;
+  background: var(--accent-blue-dark);
+  box-shadow: 0 4px 14px var(--accent-sky-glow);
+  position: relative;
+}
+.expanded-btn.is-active::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffffff;
+}
 .expanded-btn-play {
   width: 56px; height: 56px;
   background: linear-gradient(135deg, var(--accent-blue-dark), var(--accent-blue));
@@ -1276,6 +1291,140 @@ img { max-width: 100%; display: block; }
   display: flex; align-items: center; justify-content: center;
 }
 .karaoke-ctrl-play { background: var(--accent-blue-dark); color: #ffffff; width: 46px; height: 46px; font-size: 1.05rem; border: none; }
+
+/* =====================================================================
+   PESTAÑA 5: ME ENCANTAN (TOP 1 ORO, TOP 2 PLATA, TOP 3 BRONCE + ROJO)
+   ===================================================================== */
+#view-encantan {
+  background: var(--bg-ice);
+  padding: 1.5rem 1.25rem 120px;
+}
+
+.encantan-header {
+  text-align: center;
+  margin-bottom: 1.8rem;
+}
+.encantan-header h2 {
+  font-family: var(--font-graffiti);
+  font-size: 2.3rem;
+  color: var(--text-dark);
+}
+.encantan-header p {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  margin-top: 0.35rem;
+}
+
+.encantan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.encantan-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.95);
+  cursor: pointer;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  position: relative;
+}
+.encantan-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Medalla Top 1, 2, 3 */
+.encantan-medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  font-size: 1.45rem;
+  flex-shrink: 0;
+  transition: all 0.28s ease;
+}
+.encantan-rank-label {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+}
+
+/* Al reproducir desde Me Encantan, se quita la medalla */
+.encantan-card.is-playing-encantan .encantan-medal {
+  opacity: 0;
+  transform: scale(0.4);
+  width: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* TOP 1: DORADO RESPLANDECIENTE */
+.encantan-top-1 {
+  border: 2.5px solid #f59e0b;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  animation: glowGold 2.4s ease-in-out infinite alternate;
+}
+.encantan-top-1 .encantan-rank-label { color: #b45309; }
+@keyframes glowGold {
+  from { box-shadow: 0 0 14px rgba(245, 158, 11, 0.45), 0 6px 20px rgba(251, 191, 36, 0.28); }
+  to   { box-shadow: 0 0 28px rgba(245, 158, 11, 0.85), 0 8px 30px rgba(251, 191, 36, 0.55); }
+}
+
+/* TOP 2: PLATEADO RESPLANDECIENTE */
+.encantan-top-2 {
+  border: 2.5px solid #94a3b8;
+  background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+  animation: glowSilver 2.4s ease-in-out infinite alternate;
+}
+.encantan-top-2 .encantan-rank-label { color: #475569; }
+@keyframes glowSilver {
+  from { box-shadow: 0 0 14px rgba(148, 163, 184, 0.45), 0 6px 20px rgba(203, 213, 225, 0.35); }
+  to   { box-shadow: 0 0 26px rgba(148, 163, 184, 0.85), 0 8px 28px rgba(226, 232, 240, 0.65); }
+}
+
+/* TOP 3: BRONCE RESPLANDECIENTE */
+.encantan-top-3 {
+  border: 2.5px solid #c2410c;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  animation: glowBronze 2.4s ease-in-out infinite alternate;
+}
+.encantan-top-3 .encantan-rank-label { color: #9a3412; }
+@keyframes glowBronze {
+  from { box-shadow: 0 0 14px rgba(194, 65, 12, 0.4), 0 6px 20px rgba(234, 88, 12, 0.25); }
+  to   { box-shadow: 0 0 26px rgba(194, 65, 12, 0.78), 0 8px 28px rgba(234, 88, 12, 0.48); }
+}
+
+/* DEMÁS FAVORITAS: BRILLO ROJO RESPLANDECIENTE */
+.encantan-liked {
+  border: 2px solid #f43f5e;
+  background: linear-gradient(135deg, #ffffff 0%, #fff1f2 100%);
+  animation: glowRed 2.6s ease-in-out infinite alternate;
+}
+@keyframes glowRed {
+  from { box-shadow: 0 0 10px rgba(244, 63, 94, 0.35), 0 4px 16px rgba(239, 68, 68, 0.2); }
+  to   { box-shadow: 0 0 24px rgba(244, 63, 94, 0.72), 0 6px 24px rgba(239, 68, 68, 0.42); }
+}
+
+.encantan-section-divider {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-pink);
+  margin: 0.65rem 0 0.15rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.encantan-section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1.5px;
+  background: rgba(244, 63, 94, 0.25);
+}
 
 /* =====================================================================
    TOAST NOTIFICATIONS
