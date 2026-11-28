@@ -34,4 +34,28 @@ totalFiles += copyRecursive(path.join(ROOT, 'css'), path.join(DIST, 'css'));
 totalFiles += copyRecursive(path.join(ROOT, 'js'), path.join(DIST, 'js'));
 totalFiles += copyRecursive(path.join(ROOT, 'assets'), path.join(DIST, 'assets'));
 
-console.log(`Build completado: ${totalFiles} archivos copiados a dist/`);
+// Verificar que los archivos críticos existan dentro de dist/
+const required = [
+  'index.html',
+  'css/main.css',
+  'css/cursor.css',
+  'css/neumorphic-player.css',
+  'css/karaoke-flip.css',
+  'js/app.js',
+  'js/player.js',
+  'js/mascot.js',
+  'js/cursor.js',
+  'js/sound-effects.js',
+  'js/data/songs.js',
+  'js/data/news.js',
+  'assets/images/favicon-snoopy-111.svg',
+  'assets/images/milo-crown-logo.svg'
+];
+
+const missing = required.filter(rel => !fs.existsSync(path.join(DIST, rel)));
+if (missing.length > 0) {
+  console.error('Error en build: faltan archivos críticos en dist/:', missing);
+  process.exit(1);
+}
+
+console.log(`Build completado: ${totalFiles} archivos copiados y verificados en dist/`);
