@@ -635,7 +635,7 @@ class MiloPlayer {
     }
 
     // Buscar letra sincronizada real automáticamente (LRCLIB) la primera vez que se carga el tema
-    if (!song._lrcFetched) {
+    if (!song._lrcFetched && !song.skipAutoLrc) {
       song._lrcFetched = true;
       this._fetchSyncedLyrics(song);
     }
