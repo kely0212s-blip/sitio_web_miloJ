@@ -158,13 +158,13 @@ const songsData = [
   {
     id: "carencias-de-cordura",
     title: "Carencias de Cordura",
-    album: "511",
-    era: "2023 - Era 511",
+    album: "111",
+    era: "2023 - Era 111",
     year: 2023,
     duration: "2:45",
     producer: "Taiu & Yami Safdie",
     genre: "R&B / Urbano Melódico",
-    tags: ["Colaboración", "Yami Safdie", "EP 511"],
+    tags: ["Colaboración", "Yami Safdie", "111"],
     youtubeId: "z0kL_9QxW8M",
     coverUrl: "assets/covers/carencias-de-cordura.jpg",
       audioUrl: "assets/audio/carencias-de-cordura.mp3",
@@ -446,6 +446,35 @@ const songsData = [
       { time: 28.5, text: "Pero lo más lindo es quién tengo al lado" }
     ],
     lyrics: "Miro las fotos de cuando era chico\nSoñando despierto con un futuro rico\nNo hablo de plata, hablo de amor\nDe sacarle a mi madre todo el dolor\n\nAntes de los veinte logré lo soñado"
+  },
+  {
+    id: "retirada",
+    title: "Retirada",
+    album: "166",
+    era: "2024 - Era 166",
+    year: 2024,
+    duration: "2:55",
+    producer: "Tatool & Evlay",
+    genre: "Rap / Trap",
+    tags: ["166", "Milo J", "2024"],
+    youtubeId: "",
+    coverUrl: "assets/covers/retirada.jpg",
+    audioUrl: "assets/audio/retirada.mp3",
+    palette: {
+      accent: "#38bdf8",
+      glow: "rgba(56, 189, 248, 0.5)",
+      ring: "#0284c7",
+      bgSoft: "#0c4a6e"
+    },
+    story: {
+      context: "Tema perteneciente al álbum '166' (2024), donde Milo J plasma su visión cruda y sincera sobre su camino y el respeto ganado en la escena.",
+      inspiration: "La reflexión sobre el sacrificio detrás del éxito y el valor de saber retirarse a tiempo de lo que no suma.",
+      curiosities: ["Parte oficial del tracklist de 166"]
+    },
+    timedLyrics: [
+      { time: 0, text: "(Cargando letra sincronizada de Retirada...)" }
+    ],
+    lyrics: "Retirada - Milo J (Álbum 166)"
   }
 ];
 

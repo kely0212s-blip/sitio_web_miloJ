@@ -641,14 +641,23 @@ class MiloPlayer {
     }
   }
 
+  _normalizeText(str) {
+    return (str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   async _fetchSyncedLyrics(song) {
     try {
-      // Esperar brevemente metadata del MP3 para conocer su duración exacta
       if (this.usingLocalAudio && (!this.audioEl.duration || isNaN(this.audioEl.duration))) {
         await new Promise(resolve => {
           const done = () => resolve();
           this.audioEl.addEventListener('loadedmetadata', done, { once: true });
-          setTimeout(done, 1200);
+          setTimeout(done, 1500);
         });
       }
 
@@ -658,36 +667,58 @@ class MiloPlayer {
           : (this.dur || 0)
       );
 
-      const cleanTitle = (song.title || '')
+      const rawTitle = (song.title || '').trim();
+      const cleanTitle = rawTitle
         .replace(/Milo J:\s*/i, '')
         .replace(/Music Sessions,\s*Vol\.\s*/i, 'Bzrp Music Sessions ')
         .trim();
 
-      const searchQueries = [
-        `Milo J ${cleanTitle}`,
-        cleanTitle
+      const normTarget = this._normalizeText(cleanTitle);
+      const compactTarget = normTarget.replace(/\s+/g, '');
+
+      const urls = [
+        `https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(cleanTitle)}`,
+        `https://lrclib.net/api/search?track_name=${encodeURIComponent(cleanTitle)}&artist_name=Milo+J`,
+        `https://lrclib.net/api/search?q=${encodeURIComponent('Milo J ' + cleanTitle)}`
       ];
 
-      let candidates = [];
-      for (const q of searchQueries) {
-        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
-        if (!res.ok) continue;
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          candidates = candidates.concat(data);
-        }
+      // Para títulos con siglas como M.A.I, buscar también sin puntos ("MAI")
+      if (cleanTitle.includes('.')) {
+        const noDots = cleanTitle.replace(/\./g, '');
+        urls.unshift(`https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(noDots)}`);
+        urls.push(`https://lrclib.net/api/search?q=${encodeURIComponent('Milo J ' + noDots)}`);
       }
 
-      // Filtrar solo resultados de Milo J / Bizarrap que tengan letra sincronizada real
+      let candidates = [];
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            candidates = candidates.concat(data);
+          } else if (data && data.syncedLyrics) {
+            candidates.push(data);
+          }
+        } catch (err) {}
+      }
+
+      // Filtrar por artista (Milo J / Bizarrap) Y coincidencia real del título de la canción
       const validSynced = candidates.filter(item => {
         if (!item || !item.syncedLyrics) return false;
-        const artist = (item.artistName || '').toLowerCase();
-        return artist.includes('milo') || artist.includes('bizarrap');
+        const artist = this._normalizeText(item.artistName);
+        const artistOk = artist.includes('milo') || artist.includes('bizarrap');
+        if (!artistOk) return false;
+
+        const normItem = this._normalizeText(item.trackName);
+        const compactItem = normItem.replace(/\s+/g, '');
+        return normItem.includes(normTarget) || normTarget.includes(normItem) ||
+               compactItem.includes(compactTarget) || compactTarget.includes(compactItem);
       });
 
       if (!validSynced.length) return;
 
-      // Elegir la versión cuya duración coincida mejor con el MP3 real
+      // Elegir la versión cuya duración coincida mejor con tu MP3 real
       validSynced.sort((a, b) => {
         const da = targetDur > 0 && a.duration ? Math.abs(a.duration - targetDur) : 999;
         const db = targetDur > 0 && b.duration ? Math.abs(b.duration - targetDur) : 999;
@@ -695,8 +726,7 @@ class MiloPlayer {
       });
 
       const best = validSynced[0];
-      if (targetDur > 0 && best.duration && Math.abs(best.duration - targetDur) > 22) {
-        // Si la diferencia de duración es muy grande (remix/versión distinta), no sobrescribir
+      if (targetDur > 0 && best.duration && Math.abs(best.duration - targetDur) > 45) {
         return;
       }
 
