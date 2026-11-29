@@ -290,7 +290,7 @@ const songsData = [
     },
     timedLyrics: [
       { time: 0, text: "(M.A.I - Milo J)" },
-      { time: 2.0, text: "No me imaginé que funcionaba así, no buscaba amor" },
+      { time: 0.02, text: "No me imaginé que funcionaba así, no buscaba amor" },
       { time: 7.0, text: "Y un día te encontré, estaba vivo pero con vos comencé a vivir" },
       { time: 13.5, text: "Fuiste una bendición, me queda agradecer" },
       { time: 18.0, text: "Sos ese cuento del que no quiero saber final" },

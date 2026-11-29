@@ -675,6 +675,7 @@ class MiloPlayer {
       const compactTarget = normTarget.replace(/\s+/g, '');
 
       const urls = [
+        ...(targetDur > 0 ? [`https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(cleanTitle)}&duration=${targetDur}`] : []),
         `https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(cleanTitle)}`,
         `https://lrclib.net/api/search?track_name=${encodeURIComponent(cleanTitle)}&artist_name=Milo+J`,
         `https://lrclib.net/api/search?q=${encodeURIComponent('Milo J ' + cleanTitle)}`
@@ -683,8 +684,10 @@ class MiloPlayer {
       // Para títulos con siglas como M.A.I, buscar también sin puntos ("MAI")
       if (cleanTitle.includes('.')) {
         const noDots = cleanTitle.replace(/\./g, '');
-        urls.unshift(`https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(noDots)}`);
-        urls.push(`https://lrclib.net/api/search?q=${encodeURIComponent('Milo J ' + noDots)}`);
+        if (targetDur > 0) {
+          urls.unshift(`https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(noDots)}&duration=${targetDur}`);
+        }
+        urls.push(`https://lrclib.net/api/get?artist_name=Milo+J&track_name=${encodeURIComponent(noDots)}`);
       }
 
       let candidates = [];
@@ -701,7 +704,7 @@ class MiloPlayer {
         } catch (err) {}
       }
 
-      // Filtrar por artista (Milo J / Bizarrap) Y coincidencia real del título de la canción
+      // Filtrar por artista (Milo J / Bizarrap) Y coincidencia exacta del título (evitar falsos positivos en títulos cortos como M.A.I)
       const validSynced = candidates.filter(item => {
         if (!item || !item.syncedLyrics) return false;
         const artist = this._normalizeText(item.artistName);
@@ -710,8 +713,11 @@ class MiloPlayer {
 
         const normItem = this._normalizeText(item.trackName);
         const compactItem = normItem.replace(/\s+/g, '');
-        return normItem.includes(normTarget) || normTarget.includes(normItem) ||
-               compactItem.includes(compactTarget) || compactTarget.includes(compactItem);
+        if (compactItem === compactTarget || normItem === normTarget) return true;
+        if (compactTarget.length >= 4 && compactItem.length >= 4) {
+          return normItem.includes(normTarget) || normTarget.includes(normItem);
+        }
+        return false;
       });
 
       if (!validSynced.length) return;
@@ -724,7 +730,7 @@ class MiloPlayer {
       });
 
       const best = validSynced[0];
-      if (targetDur > 0 && best.duration && Math.abs(best.duration - targetDur) > 45) {
+      if (targetDur > 0 && best.duration && Math.abs(best.duration - targetDur) > 20) {
         return;
       }
 
