@@ -154,8 +154,6 @@ class MiloPlayer {
     this.karaokePrev      = $('karaokePrev');
     this.karaokePlay      = $('karaokePlay');
     this.karaokeNext      = $('karaokeNext');
-    this.btnLyricMinus    = $('btnLyricSyncMinus');
-    this.btnLyricPlus     = $('btnLyricSyncPlus');
   }
 
   /* ===== YouTube API ===== */
@@ -971,20 +969,6 @@ class MiloPlayer {
 
     // Controles y barra de progreso en el reverso 3D (letras)
     this._bindProgressClick(this.karaokeProgBar, s => this.seekTo(s));
-    this.btnLyricMinus?.addEventListener('click', () => {
-      const s = this.songs[this.index];
-      if (!s) return;
-      s._lyricOffset = (s._lyricOffset || 0) - 1;
-      this._syncKaraoke(this.time);
-      if (window.showToast) window.showToast(`Sincronización: ${s._lyricOffset > 0 ? '+' : ''}${s._lyricOffset}s`, 'info');
-    });
-    this.btnLyricPlus?.addEventListener('click', () => {
-      const s = this.songs[this.index];
-      if (!s) return;
-      s._lyricOffset = (s._lyricOffset || 0) + 1;
-      this._syncKaraoke(this.time);
-      if (window.showToast) window.showToast(`Sincronización: ${s._lyricOffset > 0 ? '+' : ''}${s._lyricOffset}s`, 'info');
-    });
     this.karaokePrev?.addEventListener('click', () => this.prev());
     this.karaokePlay?.addEventListener('click', () => this.togglePlay());
     this.karaokeNext?.addEventListener('click', () => this.next());

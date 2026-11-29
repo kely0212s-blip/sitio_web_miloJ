@@ -275,7 +275,7 @@ const songsData = [
     tags: ["Emotivo", "Romántico", "Acústico", "111"],
     youtubeId: "xLzY0F-EomY",
     coverUrl: "assets/covers/mai.jpg",
-          audioUrl: "assets/audio/mai.mp3",
+    audioUrl: "assets/audio/mai.mp3",
 
     palette: {
       accent: "#38bdf8",
@@ -288,7 +288,6 @@ const songsData = [
       inspiration: "El agradecimiento a su pareja por ser su cable a tierra mientras su vida cambiaba por completo.",
       curiosities: ["Aclamada como una de las mejores composiciones hispanas del 2023"]
     },
-    skipAutoLrc: true,
     timedLyrics: [
       { time: 0, text: "(M.A.I - Milo J)" },
       { time: 2.0, text: "No me imaginé que funcionaba así, no buscaba amor" },
