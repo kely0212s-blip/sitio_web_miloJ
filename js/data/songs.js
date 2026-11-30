@@ -521,6 +521,102 @@ const songsData = [
       { time: 0, text: "(Cargando letra sincronizada de Retirada...)" }
     ],
     lyrics: "Retirada - Milo J (Álbum 166)"
+  },
+  {
+    id: "ni-carlos-ni-jose",
+    title: "Ni Carlos Ni José",
+    album: "166",
+    era: "2024 - Era 166",
+    year: 2024,
+    duration: "2:42",
+    producer: "Tatool & Evlay",
+    genre: "Rap / Trap Introspectivo",
+    tags: ["166", "Morón", "San José", "Trap Real", "2024", "Ni Carlos Ni Jose"],
+    youtubeId: "bRAoaptus0w",
+    coverUrl: "assets/covers/ni-carlos-ni-jose.jpg",
+    audioUrl: "assets/audio/ni-carlos-ni-jose.mp3",
+    palette: {
+      accent: "#38bdf8",
+      glow: "rgba(56, 189, 248, 0.45)",
+      ring: "#0284c7",
+      bgSoft: "#0c4a6e"
+    },
+    story: {
+      context: "El tercer track del aclamado álbum '166'. Una de las composiciones más crudas y maduras de Milo J, donde reflexiona sobre dejar su barrio natal (San José) y el costo emocional de la fama temprana.",
+      inspiration: "El contraste entre el éxito terrenal y la soledad interna. Un fuerte llamado de atención a no romantizar el sacrificio desmedido: 'Si dejé el colegio pa' josear, no lo hagan'.",
+      curiosities: [
+        "El título juega con su propio nombre (Camilo Joaquín) y el barrio San José de Morón",
+        "Aclamada unánimemente por la crítica como el punto emocional y lírico más maduro del álbum 166"
+      ]
+    },
+    timedLyrics: [
+      { time: 0, text: "(Intro... Ni Carlos Ni José - Milo J)" },
+      { time: 4.5, text: "Ya me fui de San José, no está ni Carlos ni José" },
+      { time: 9.0, text: "Ojalá me hubiesen visto crecer" },
+      { time: 13.0, text: "'Toy más alto, tengo más grave la voz" },
+      { time: 17.5, text: "Mamá está en punga con empresarios" },
+      { time: 21.0, text: "Quisiera ser otro guachín" },
+      { time: 25.5, text: "Si dejé el colegio pa' josear (No lo hagan)" },
+      { time: 30.0, text: "De a tres días sin dormir (No lo hagan)" },
+      { time: 34.5, text: "De a tres días sin comer (No lo hagan)" },
+      { time: 39.0, text: "Mi cuerpo era un costillar (No lo hagan)" },
+      { time: 43.5, text: "¿De qué sirvió sanar el odio y el dolor?" },
+      { time: 48.0, text: "Si en la comodidad no encuentro mi confort" },
+      { time: 52.5, text: "Quería ser star y desde que lo soy" },
+      { time: 57.0, text: "No recuerdo quién soy ni dónde quiero estar" },
+      { time: 62.0, text: "Lo lograste..." }
+    ],
+    lyrics: "Ya me fui de San José, no está ni Carlos ni José\nOjalá me hubiesen visto crecer\n'Toy más alto, tengo más grave la voz\nMamá está en punga con empresarios, quisiera ser otro guachín\nSi dejé el colegio pa' josear (No lo hagan)\nDe a tres días sin dormir (No lo hagan)\nDe a tres días sin comer (No lo hagan)\nMi cuerpo era un costillar (No lo hagan)\n\n¿De qué sirvió sanar el odio y el dolor?\nSi en la comodidad no encuentro mi confort\nQuería ser star y desde que lo soy\nNo recuerdo quién soy ni dónde quiero estar\nLo lograste..."
+  },
+  {
+    id: "luciernagas",
+    title: "Luciérnagas",
+    album: "La vida era más corta",
+    era: "2025 - La Vida Era Más Corta",
+    year: 2025,
+    duration: "3:30",
+    producer: "Tatool & Santiago Alvarado",
+    genre: "Trova / Poesía / Folklore Alternativo",
+    tags: ["Silvio Rodríguez", "La Vida Era Más Corta", "Homenaje", "2025", "Luciernas", "Luciernagas"],
+    youtubeId: "ObMo7H8CZRg",
+    coverUrl: "assets/covers/luciernagas.jpg",
+    audioUrl: "assets/audio/luciernagas.mp3",
+    palette: {
+      accent: "#38bdf8",
+      glow: "rgba(56, 189, 248, 0.45)",
+      ring: "#0284c7",
+      bgSoft: "#0c4a6e"
+    },
+    story: {
+      context: "Histórica colaboración intergeneracional entre Milo J y el legendario cantautor cubano Silvio Rodríguez. Escrita por Milo el día en que falleció su abuela materna.",
+      inspiration: "El duelo, el dolor de la pérdida y el recuerdo de los seres queridos como seres de luz y luciérnagas eternas en el corazón. Milo J donó todas las regalías de la canción a la Asociación Abuelas de Plaza de Mayo.",
+      curiosities: [
+        "Unión histórica entre la música urbana/poética argentina y la Nueva Trova Cubana",
+        "Basada en sus memorias familiares y versos inspirados en el poeta Hamlet Lima Quintana",
+        "Todas las regalías generadas fueron donadas con fines de memoria y derechos humanos"
+      ]
+    },
+    timedLyrics: [
+      { time: 0, text: "(Intro... Luciérnagas - Milo J & Silvio Rodríguez)" },
+      { time: 5.0, text: "Le cebé uno al cielo para ver si tal vez mirabas para acá" },
+      { time: 11.5, text: "Yo sé que murió tu amanecer y su razón de anaranjar" },
+      { time: 18.0, text: "Porque siempre queremos volver a donde uno antes fue feliz" },
+      { time: 24.5, text: "Y nos olvidamos que vivir es estar ahora, es estar aquí" },
+      { time: 31.0, text: "Miro las luciérnagas que habían bien en lo profundo, en tu corazón" },
+      { time: 38.0, text: "Veo cómo bailan en un rosario, acostumbradas a oír tu voz" },
+      { time: 45.0, text: "Si miro tu rostro, vuelvo a nacer, pasará la vida y no volverás" },
+      { time: 52.0, text: "Yo no veo tu cara en el ataúd, veo un ser de luz desaparecer" },
+      { time: 59.0, text: "Me voy, desaparecer..." },
+      { time: 65.0, text: "Ya me siento un niño de papel que vive con miedo de olvidar" },
+      { time: 72.0, text: "Cuando sonrojabas esas mejillas con sentimientos de cristal" },
+      { time: 79.0, text: "Por la noche exploto y pienso en terminar con todo y volver a mí" },
+      { time: 86.0, text: "Hoy la vida llora porque perdió otra hermosa flor de su jardín" },
+      { time: 93.0, text: "Miro las luciérnagas que habían bien en lo profundo, en tu corazón" },
+      { time: 100.0, text: "Veo cómo bailan en un rosario, acostumbradas a oír tu voz" },
+      { time: 107.0, text: "Si miro tu rostro, vuelvo a nacer, pasará la vida y no volverás" },
+      { time: 114.0, text: "Yo no veo tu cara en el ataúd, veo un ser de luz desaparecer" }
+    ],
+    lyrics: "Le cebé uno al cielo para ver si tal vez mirabas para acá\nYo sé que murió tu amanecer y su razón de anaranjar\nPorque siempre queremos volver a donde uno antes fue feliz\nY nos olvidamos que vivir es estar ahora, es estar aquí\n\nMiro las luciérnagas que habían bien en lo profundo, en tu corazón\nVeo cómo bailan en un rosario, acostumbradas a oír tu voz\nSi miro tu rostro, vuelvo a nacer, pasará la vida y no volverás\nYo no veo tu cara en el ataúd, veo un ser de luz desaparecer\n\nMe voy, desaparecer\nSiempre, me voy, desaparecer\n\nYa me siento un niño de papel que vive con miedo de olvidar\nCuando sonrojabas esas mejillas con sentimientos de cristal\nPor la noche exploto y pienso en terminar con todo y volver a mí\nHoy la vida llora porque perdió otra hermosa flor de su jardín\n\nMiro las luciérnagas que habían bien en lo profundo, en tu corazón\nVeo cómo bailan en un rosario, acostumbradas a oír tu voz\nSi miro tu rostro, vuelvo a nacer, pasará la vida y no volverás\nYo no veo tu cara en el ataúd, veo un ser de luz desaparecer"
   }
 ];
 

@@ -164,15 +164,17 @@ document.addEventListener('DOMContentLoaded', () => {
       let eraOk = true;
       if (eraFilter !== 'all') {
         if (eraFilter === '166')          eraOk = song.album?.includes('166');
+        else if (eraFilter === 'lavida')  eraOk = song.album?.toLowerCase().includes('vida');
         else if (eraFilter === '111')     eraOk = song.album?.includes('111');
         else if (eraFilter === 'madrid')  eraOk = song.album?.toLowerCase().includes('madrid') || song.tags?.includes('BZRP');
         else if (eraFilter === '511')     eraOk = song.album?.includes('511');
+        else if (eraFilter === 'sencillos') eraOk = song.album?.toLowerCase().includes('sencillo');
         else if (eraFilter === 'inicios') eraOk = song.album?.toLowerCase().includes('inicios') || song.year <= 2022;
       }
 
       let searchOk = true;
       if (q) {
-        searchOk = [song.title, song.album, song.producer, song.year?.toString(), song.lyrics]
+        searchOk = [song.title, song.album, song.producer, song.year?.toString(), song.lyrics, (song.tags || []).join(' ')]
           .some(f => f && f.toLowerCase().includes(q));
       }
       return eraOk && searchOk;
@@ -316,6 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const idx = songs.findIndex(s => {
         if (albumKey === '166')     return s.album?.includes('166');
+        if (albumKey === 'lavida')  return s.album?.toLowerCase().includes('vida');
         if (albumKey === '111')     return s.album?.includes('111');
         if (albumKey === 'madrid')  return s.album?.toLowerCase().includes('madrid') || s.tags?.includes('BZRP');
         if (albumKey === '511')     return s.album?.includes('511');

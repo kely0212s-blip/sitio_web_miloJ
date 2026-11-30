@@ -275,6 +275,7 @@ class MiloPlayer {
     if (song.audioUrl) {
       this.usingLocalAudio = true;
       this.audioEl.src = song.audioUrl;
+      this.audioEl.loop = this.repeat;
       if (autoPlay) {
         this.audioEl.play().catch(() => {
           if (window.showToast) {
@@ -369,6 +370,10 @@ class MiloPlayer {
 
     // Estado del botón favorito
     this._updateFavUI(song.id);
+
+    // Estados de botones aleatorio y repetir
+    if (this.expandedShuf) this.expandedShuf.classList.toggle('is-active', !!this.shuffle);
+    if (this.expandedRep)  this.expandedRep.classList.toggle('is-active', !!this.repeat);
   }
 
   /* ===== Colores dinámicos desde la portada real ===== */
@@ -951,6 +956,7 @@ class MiloPlayer {
     });
     this.expandedRep?.addEventListener('click',     () => {
       this.repeat = !this.repeat;
+      if (this.audioEl) this.audioEl.loop = this.repeat;
       this.expandedRep.classList.toggle('is-active', this.repeat);
       if (window.soundFX?.playPop) window.soundFX.playPop(this.repeat ? 720 : 480);
       if (window.showToast) {

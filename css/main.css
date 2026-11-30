@@ -49,7 +49,57 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button { border: none; background: none; cursor: pointer; font-family: inherit; -webkit-appearance: none; appearance: none; }
+button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* Evitar deformaciones de botones y SVGs en iOS / iPhone */
+.dock-btn,
+.float-btn,
+.expanded-btn,
+.karaoke-ctrl-btn,
+.btn-expanded-close,
+.btn-dock-expand,
+.btn-dock-float,
+.btn-track-fav,
+.btn-expanded-fav {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.dock-btn svg,
+.float-btn svg,
+.expanded-btn svg,
+.karaoke-ctrl-btn svg,
+.btn-expanded-close svg,
+.btn-dock-expand svg,
+.btn-dock-float svg {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
 img { max-width: 100%; display: block; }
 
 /* Scrollbar */
@@ -1203,22 +1253,29 @@ img { max-width: 100%; display: block; }
 
 .expanded-controls { display: flex; justify-content: space-between; align-items: center; padding: 0 0.5rem; margin-bottom: 1rem; }
 .expanded-btn {
-  width: 40px; height: 40px; border-radius: 50%;
+  width: 42px; height: 42px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  color: var(--text-mid); background: rgba(255, 255, 255, 0.55);
-  transition: transform 0.18s ease, color 0.18s ease, background 0.18s ease;
+  color: var(--text-mid); background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.08);
+  transition: transform 0.18s ease, color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 .expanded-btn:hover { color: var(--accent-blue-dark); background: #ffffff; transform: scale(1.08); }
+.expanded-btn:active { transform: scale(0.92); }
 .expanded-btn.is-active {
   color: #ffffff;
   background: var(--accent-blue-dark);
-  box-shadow: 0 4px 14px var(--accent-sky-glow);
+  border-color: var(--accent-blue);
+  box-shadow: 0 4px 16px var(--accent-sky-glow);
   position: relative;
+}
+.expanded-btn.is-active svg {
+  stroke: #ffffff;
 }
 .expanded-btn.is-active::after {
   content: '';
   position: absolute;
-  bottom: 3px;
+  bottom: 4px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -1439,7 +1496,57 @@ img { max-width: 100%; display: block; }
 .toast.show { opacity: 1; transform: translateX(0); }
 
 @media (max-width: 680px) {
-  .dock-inner { grid-template-columns: 1fr auto; padding: 0.55rem 0.9rem; }
-  .dock-volume-wrap, .btn-dock-float { display: none; }
-  .dock-progress-wrap { width: 150px; }
+  .dock-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.85rem;
+  }
+  .dock-track-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .dock-cover {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+  .dock-title {
+    font-size: 0.82rem;
+  }
+  .dock-artist {
+    font-size: 0.68rem;
+  }
+  .dock-controls {
+    flex-shrink: 0;
+    gap: 0;
+  }
+  .dock-progress-wrap {
+    display: none;
+  }
+  .dock-buttons {
+    gap: 0.4rem;
+  }
+  .dock-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 0.9rem;
+  }
+  .dock-btn-play {
+    width: 40px;
+    height: 40px;
+  }
+  .dock-right {
+    flex-shrink: 0;
+    gap: 0.35rem;
+  }
+  .dock-volume-wrap,
+  .btn-dock-float {
+    display: none;
+  }
+  .btn-dock-expand {
+    width: 36px;
+    height: 36px;
+  }
 }
