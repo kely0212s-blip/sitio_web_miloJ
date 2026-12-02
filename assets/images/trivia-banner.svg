@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" fill="none">
+  <defs>
+    <linearGradient id="stageBg" x1="320" y1="0" x2="320" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#170b3b"/>
+      <stop offset="55%" stop-color="#2e1065"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="beamBlueL" x1="90" y1="0" x2="210" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamBlueR" x1="550" y1="0" x2="430" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamGoldL" x1="175" y1="0" x2="335" y2="295" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#facc15" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="beamGoldR" x1="465" y1="0" x2="305" y2="295" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#facc15" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="platformTop" x1="320" y1="248" x2="320" y2="318" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fondo escenario morado/indigo -->
+  <rect width="640" height="340" fill="url(#stageBg)"/>
+
+  <!-- Paneles laterales decorativos del estudio -->
+  <polygon points="0,35 72,82 72,268 0,300" fill="#4c1d95" opacity="0.55"/>
+  <polygon points="640,35 568,82 568,268 640,300" fill="#4c1d95" opacity="0.55"/>
+
+  <!-- Haces de luces / focos -->
+  <polygon points="56,0 132,0 245,295 85,295" fill="url(#beamBlueL)"/>
+  <polygon points="508,0 584,0 555,295 395,295" fill="url(#beamBlueR)"/>
+  <polygon points="150,0 232,0 385,295 250,295" fill="url(#beamGoldL)"/>
+  <polygon points="408,0 490,0 390,295 255,295" fill="url(#beamGoldR)"/>
+
+  <!-- Barra superior de focos de colores -->
+  <rect x="0" y="0" width="640" height="36" fill="#0f172a" opacity="0.72"/>
+  <g>
+    <circle cx="44" cy="18" r="10" fill="#38bdf8"/>
+    <circle cx="92" cy="18" r="10" fill="#fb923c"/>
+    <circle cx="140" cy="18" r="10" fill="#ffffff"/>
+    <circle cx="188" cy="18" r="10" fill="#38bdf8"/>
+    <circle cx="236" cy="18" r="10" fill="#facc15"/>
+    <circle cx="284" cy="18" r="10" fill="#38bdf8"/>
+    <circle cx="320" cy="18" r="11" fill="#ffffff"/>
+    <circle cx="356" cy="18" r="10" fill="#ef4444"/>
+    <circle cx="404" cy="18" r="10" fill="#38bdf8"/>
+    <circle cx="452" cy="18" r="10" fill="#facc15"/>
+    <circle cx="500" cy="18" r="10" fill="#ffffff"/>
+    <circle cx="548" cy="18" r="10" fill="#fb923c"/>
+    <circle cx="596" cy="18" r="10" fill="#38bdf8"/>
+  </g>
+
+  <!-- Plataforma circular dorada/naranja -->
+  <ellipse cx="320" cy="316" rx="285" ry="44" fill="#ea580c"/>
+  <ellipse cx="320" cy="304" rx="260" ry="38" fill="#581c87"/>
+  <ellipse cx="320" cy="292" rx="236" ry="32" fill="url(#platformTop)" stroke="#fef08a" stroke-width="3"/>
+  <ellipse cx="320" cy="287" rx="180" ry="20" fill="#fef08a" opacity="0.55"/>
+  <ellipse cx="320" cy="285" rx="46" ry="9" fill="#4c1d95" opacity="0.5"/>
+
+  <!-- Panel Izquierdo: CHECK VERDE -->
+  <g transform="translate(26, 72) skewY(6)">
+    <rect x="0" y="0" width="214" height="170" rx="20" fill="#16a34a" stroke="#4ade80" stroke-width="4"/>
+    <rect x="11" y="11" width="192" height="148" rx="13" fill="#ffffff"/>
+    <path d="M56 88 L88 120 L158 48" stroke="#22c55e" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Panel Derecho: EQUIS ROJA -->
+  <g transform="translate(400, 94) skewY(-6)">
+    <rect x="0" y="0" width="214" height="170" rx="20" fill="#dc2626" stroke="#fb923c" stroke-width="4"/>
+    <rect x="11" y="11" width="192" height="148" rx="13" fill="#ffffff"/>
+    <path d="M68 46 L146 124 M146 46 L68 124" stroke="#ef4444" stroke-width="24" stroke-linecap="round"/>
+  </g>
+
+  <!-- Tarjetas flotantes con signos de interrogación -->
+  <g transform="translate(290, 52) rotate(-14)">
+    <rect x="0" y="0" width="54" height="68" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <text x="27" y="50" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-size="48" font-weight="900" fill="#334155">?</text>
+  </g>
+  <g transform="translate(248, 126) rotate(12)">
+    <rect x="0" y="0" width="50" height="62" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <text x="25" y="45" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-size="42" font-weight="900" fill="#ef4444">?</text>
+  </g>
+  <g transform="translate(332, 134) rotate(-10)">
+    <rect x="0" y="0" width="48" height="60" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <text x="24" y="44" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-size="40" font-weight="900" fill="#2563eb">?</text>
+  </g>
+  <g transform="translate(284, 198) rotate(8)">
+    <rect x="0" y="0" width="56" height="70" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <text x="28" y="51" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-size="46" font-weight="900" fill="#1e293b">?</text>
+  </g>
+
+  <!-- Destellos dorados -->
+  <circle cx="246" cy="96" r="3" fill="#fef08a"/>
+  <circle cx="394" cy="108" r="3.5" fill="#fef08a"/>
+  <circle cx="318" cy="122" r="2.5" fill="#ffffff"/>
+  <circle cx="272" cy="192" r="3" fill="#fde047"/>
+  <circle cx="372" cy="196" r="3" fill="#fde047"/>
+</svg>

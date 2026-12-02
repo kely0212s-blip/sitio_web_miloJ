@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/cursor.css" />
   <link rel="stylesheet" href="css/neumorphic-player.css" />
   <link rel="stylesheet" href="css/karaoke-flip.css" />
+  <link rel="stylesheet" href="css/arcade.css" />
 </head>
 <body>
 
@@ -111,6 +112,9 @@
         </button>
         <button class="tab-btn" data-tab="encantan">
           <span class="tab-emoji">❤️</span> Me Encantan
+        </button>
+        <button class="tab-btn" data-tab="juegos">
+          <span class="tab-emoji">🕹️</span> Juegos
         </button>
       </nav>
     </header>
@@ -350,6 +354,22 @@
         <div class="encantan-list" id="encantanList">
           <!-- Generado por JS -->
         </div>
+      </section>
+
+      <!-- ============================================================
+           PESTAÑA 6: JUEGOS / ARCADE OFFLINE
+           ============================================================ -->
+      <section class="spa-view" id="view-juegos">
+        <div id="arcadeRoot"></div>
+        <footer class="arcade-construction-footer" aria-label="Zona en construcción">
+          <img
+            src="assets/images/mini-milo-construction.svg"
+            alt="Mini Milo J trabajando en nuevos juegos"
+            class="construction-milos-img"
+            loading="lazy"
+          />
+          <p class="construction-text">Zona en construcción — Próximamente más juegos</p>
+        </footer>
       </section>
 
     </main>
@@ -600,8 +620,10 @@
   <script src="js/sound-effects.js" defer></script>
   <script src="js/data/songs.js"></script>
   <script src="js/data/news.js"></script>
+  <script src="js/data/trivia.js" defer></script>
   <script src="js/cursor.js" defer></script>
   <script src="js/mascot.js" defer></script>
+  <script src="js/arcade.js" defer></script>
   <script src="js/player.js"></script>
   <script src="js/app.js"></script>
 

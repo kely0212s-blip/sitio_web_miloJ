@@ -161,8 +161,146 @@ class SoundEffectsEngine {
     } catch (e) {}
   }
 
+  // SFX Arcade: Atrapar nota musical (+10)
+  playCatchNote() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      const t = this.audioCtx.currentTime;
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587.33, t);
+      osc.frequency.exponentialRampToValueAtTime(880, t + 0.09);
+      gain.gain.setValueAtTime(0.14, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.14);
+    } catch (e) {}
+  }
+
+  // SFX Arcade: Atrapar vinilo dorado (+25)
+  playCatchVinyl() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      const freqs = [659.25, 880, 1174.66];
+      freqs.forEach((f, idx) => {
+        const t = this.audioCtx.currentTime + idx * 0.045;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.22);
+      });
+    } catch (e) {}
+  }
+
+  // SFX Arcade: Golpe con obstáculo / nota rota
+  playHitObstacle() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      const t = this.audioCtx.currentTime;
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(210, t);
+      osc.frequency.exponentialRampToValueAtTime(75, t + 0.22);
+      gain.gain.setValueAtTime(0.16, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.23);
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.23);
+    } catch (e) {}
+  }
+
+  // SFX Arcade: Respuesta correcta en Trivia
+  playCorrect() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      [523.25, 783.99].forEach((f, idx) => {
+        const t = this.audioCtx.currentTime + idx * 0.07;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.22);
+      });
+    } catch (e) {}
+  }
+
+  // SFX Arcade: Respuesta incorrecta en Trivia
+  playWrong() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      [260, 195].forEach((f, idx) => {
+        const t = this.audioCtx.currentTime + idx * 0.09;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.13, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.18);
+      });
+    } catch (e) {}
+  }
+
+  // SFX Arcade: Fin de partida
+  playGameOver() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      [392, 349.23, 311.13, 261.63].forEach((f, idx) => {
+        const t = this.audioCtx.currentTime + idx * 0.1;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.11, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.22);
+      });
+    } catch (e) {}
+  }
+
   toggleMute() {
     this.muted = !this.muted;
+    document.dispatchEvent(new CustomEvent('soundMuteChanged', { detail: { muted: this.muted } }));
     return this.muted;
   }
 }

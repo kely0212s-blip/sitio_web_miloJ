@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 190" fill="none">
+  <!-- Sombra de suelo suave -->
+  <ellipse cx="102" cy="176" rx="52" ry="7" fill="#0f172a" opacity="0.12"/>
+  <ellipse cx="258" cy="176" rx="52" ry="7" fill="#0f172a" opacity="0.12"/>
+
+  <!-- Cono de obra central -->
+  <g transform="translate(162, 132)">
+    <ellipse cx="18" cy="42" rx="18" ry="4.5" fill="#ea580c" stroke="#0f172a" stroke-width="2"/>
+    <path d="M8 40 L15 6 C16 3, 20 3, 21 6 L28 40 Z" fill="#f97316" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M11 26 L25 26 L26 32 L10 32 Z" fill="#ffffff"/>
+    <path d="M13 15 L23 15 L24 20 L12 20 Z" fill="#ffffff"/>
+  </g>
+
+  <!-- ===============================================================
+       MINI MILO J #1 (IZQUIERDA - CON CASCO AMARILLO Y LLAVE INGLESA)
+       =============================================================== -->
+  <g transform="translate(46, 12)">
+    <!-- Medias blancas -->
+    <rect x="35" y="132" width="8" height="17" rx="2" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+    <rect x="65" y="132" width="8" height="17" rx="2" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+
+    <!-- Tenis amarillos -->
+    <path d="M44 146 L33 147 C23 149, 14 156, 14 161 C14 164, 22 165, 34 165 L45 164 Z"
+          fill="#fef08a" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M16 161 Q31 164 44 161" stroke="#eab308" stroke-width="2.2" stroke-linecap="round"/>
+
+    <path d="M64 146 L75 147 C85 149, 94 156, 94 161 C94 164, 86 165, 74 165 L63 164 Z"
+          fill="#fef08a" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M64 161 Q77 164 92 161" stroke="#eab308" stroke-width="2.2" stroke-linecap="round"/>
+
+    <!-- Shorts de parches azul claro -->
+    <path d="M31 104 L77 104 L82 136 L60 136 L54 123 L48 136 L26 136 Z"
+          fill="#7dd3fc" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+    <rect x="31" y="110" width="16" height="16" rx="1.5" fill="#3b82f6" stroke="#0f172a" stroke-width="1.3"/>
+    <path d="M60 118 L78 118 L81 135 L59 135 Z" fill="#2563eb" stroke="#0f172a" stroke-width="1.3"/>
+    <path d="M54 104 L76 104 L77 118 L54 118 Z" fill="#93c5fd" stroke="#0f172a" stroke-width="1.3"/>
+
+    <!-- Sudadera amarilla con cierre -->
+    <path d="M31 72 C20 79, 14 96, 13 108 L28 110 C30 100, 32 92, 35 86"
+          fill="#fef000" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M77 72 C88 80, 96 86, 102 80 L94 94 C88 94, 82 90, 77 86"
+          fill="#fef000" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M31 71 C38 67, 70 67, 77 71 L82 106 C68 110, 40 110, 26 106 Z"
+          fill="#fef000" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+    <line x1="54" y1="73" x2="54" y2="108" stroke="#0f172a" stroke-width="1.8"/>
+
+    <!-- Mano izquierda y mano derecha sosteniendo llave inglesa -->
+    <circle cx="20" cy="110" r="5" fill="#fef3c7" stroke="#0f172a" stroke-width="2"/>
+    <circle cx="99" cy="83" r="5" fill="#fef3c7" stroke="#0f172a" stroke-width="2"/>
+    <g transform="translate(97, 56) rotate(22)">
+      <rect x="4" y="8" width="6" height="28" rx="3" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+      <path d="M1 8 C1 2, 13 2, 13 8 L10 11 L10 6 L4 6 L4 11 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Cabeza y aretes -->
+    <ellipse cx="22" cy="52" rx="5" ry="7" fill="#fef9e7" stroke="#0f172a" stroke-width="2.2"/>
+    <circle cx="21" cy="60" r="2.5" fill="none" stroke="#94a3b8" stroke-width="1.6"/>
+    <ellipse cx="86" cy="52" rx="5" ry="7" fill="#fef9e7" stroke="#0f172a" stroke-width="2.2"/>
+    <circle cx="87" cy="60" r="2.5" fill="#facc15" stroke="#0f172a" stroke-width="1.3"/>
+
+    <path d="M24 44 C23 64, 34 73, 54 73 C74 73, 85 64, 84 44 C84 22, 72 13, 54 13 C36 13, 24 22, 24 44 Z"
+          fill="#fef9e7" stroke="#0f172a" stroke-width="2.6"/>
+
+    <!-- Pelo negro con flequillo -->
+    <path d="M23 44 C21 24, 34 11, 54 11 C74 11, 87 24, 85 44 L78 40 L76 34 Q68 38 62 34 Q54 38 46 34 Q38 38 30 34 L28 40 Z"
+          fill="#0f172a"/>
+
+    <!-- Casco de construcción celeste/blanco con 166 -->
+    <path d="M23 28 C25 10, 83 10, 85 28 Z" fill="#38bdf8" stroke="#0f172a" stroke-width="2.4"/>
+    <path d="M17 28 Q54 22 91 28 Q86 32 54 30 Q22 32 17 28 Z" fill="#7dd3fc" stroke="#0f172a" stroke-width="2.2"/>
+    <rect x="46" y="13" width="16" height="11" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <text x="54" y="21.5" text-anchor="middle" font-family="sans-serif" font-size="7" font-weight="900" fill="#0284c7">166</text>
+
+    <!-- Cejas con corte, ojos grandes y sonrisa -->
+    <path d="M33 38 L49 37" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M59 37 L69 38 M73 38 L76 38.5" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+    <rect x="33" y="42" width="19" height="15" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+    <rect x="56" y="42" width="19" height="15" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+    <rect x="44" y="47" width="6.5" height="9" rx="3.2" fill="#0f172a"/>
+    <rect x="57.5" y="47" width="6.5" height="9" rx="3.2" fill="#0f172a"/>
+    <circle cx="54" cy="59" r="1.8" fill="#fef9e7" stroke="#0f172a" stroke-width="1.4"/>
+    <path d="M43 63 Q54 66 65 63 C65 69, 60 71, 54 71 C48 71, 43 69, 43 63 Z"
+          fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+  </g>
+
+  <!-- ===============================================================
+       MINI MILO J #2 (DERECHA - CON PLANOS / TABLET Y GORRA DE OBRA)
+       =============================================================== -->
+  <g transform="translate(204, 14)">
+    <!-- Medias blancas -->
+    <rect x="35" y="130" width="8" height="17" rx="2" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+    <rect x="65" y="130" width="8" height="17" rx="2" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+
+    <!-- Tenis amarillos -->
+    <path d="M44 144 L33 145 C23 147, 14 154, 14 159 C14 162, 22 163, 34 163 L45 162 Z"
+          fill="#fef08a" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M16 159 Q31 162 44 159" stroke="#eab308" stroke-width="2.2" stroke-linecap="round"/>
+
+    <path d="M64 144 L75 145 C85 147, 94 154, 94 159 C94 162, 86 163, 74 163 L63 162 Z"
+          fill="#fef08a" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M64 159 Q77 162 92 159" stroke="#eab308" stroke-width="2.2" stroke-linecap="round"/>
+
+    <!-- Shorts de parches azul claro -->
+    <path d="M31 102 L77 102 L82 134 L60 134 L54 121 L48 134 L26 134 Z"
+          fill="#7dd3fc" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+    <rect x="31" y="108" width="16" height="16" rx="1.5" fill="#60a5fa" stroke="#0f172a" stroke-width="1.3"/>
+    <path d="M60 116 L78 116 L81 133 L59 133 Z" fill="#2563eb" stroke="#0f172a" stroke-width="1.3"/>
+    <path d="M54 102 L76 102 L77 116 L54 116 Z" fill="#93c5fd" stroke="#0f172a" stroke-width="1.3"/>
+
+    <!-- Sudadera amarilla -->
+    <path d="M31 70 C20 77, 12 86, 8 82 L16 95 C22 95, 28 90, 34 86"
+          fill="#fef000" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M77 70 C88 77, 94 94, 95 106 L80 108 C78 98, 76 90, 73 84"
+          fill="#fef000" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M31 69 C38 65, 70 65, 77 69 L82 104 C68 108, 40 108, 26 104 Z"
+          fill="#fef000" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+    <line x1="54" y1="71" x2="54" y2="106" stroke="#0f172a" stroke-width="1.8"/>
+
+    <!-- Plano celeste en mano izquierda -->
+    <g transform="translate(-8, 66) rotate(-12)">
+      <rect x="0" y="0" width="24" height="18" rx="3" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+      <line x1="4" y1="6" x2="20" y2="6" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="4" y1="11" x2="15" y2="11" stroke="#38bdf8" stroke-width="1.6"/>
+    </g>
+    <circle cx="11" cy="85" r="5" fill="#fef3c7" stroke="#0f172a" stroke-width="2"/>
+    <circle cx="88" cy="108" r="5" fill="#fef3c7" stroke="#0f172a" stroke-width="2"/>
+
+    <!-- Cabeza y aretes -->
+    <ellipse cx="22" cy="50" rx="5" ry="7" fill="#fef9e7" stroke="#0f172a" stroke-width="2.2"/>
+    <circle cx="21" cy="58" r="2.5" fill="none" stroke="#94a3b8" stroke-width="1.6"/>
+    <ellipse cx="86" cy="50" rx="5" ry="7" fill="#fef9e7" stroke="#0f172a" stroke-width="2.2"/>
+    <circle cx="87" cy="58" r="2.5" fill="#facc15" stroke="#0f172a" stroke-width="1.3"/>
+
+    <path d="M24 42 C23 62, 34 71, 54 71 C74 71, 85 62, 84 42 C84 20, 72 11, 54 11 C36 11, 24 20, 24 42 Z"
+          fill="#fef9e7" stroke="#0f172a" stroke-width="2.6"/>
+
+    <!-- Pelo negro con flequillo -->
+    <path d="M23 42 C21 22, 34 9, 54 9 C74 9, 87 22, 85 42 L78 38 L76 32 Q68 36 62 32 Q54 36 46 32 Q38 36 30 32 L28 38 Z"
+          fill="#0f172a"/>
+
+    <!-- Casco amarillo obra -->
+    <path d="M23 26 C25 8, 83 8, 85 26 Z" fill="#facc15" stroke="#0f172a" stroke-width="2.4"/>
+    <path d="M17 26 Q54 20 91 26 Q86 30 54 28 Q22 30 17 26 Z" fill="#fde047" stroke="#0f172a" stroke-width="2.2"/>
+
+    <!-- Cejas con corte, ojos grandes y sonrisa -->
+    <path d="M33 36 L49 35" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M59 35 L69 36 M73 36 L76 36.5" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+    <rect x="33" y="40" width="19" height="15" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+    <rect x="56" y="40" width="19" height="15" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+    <rect x="44" y="45" width="6.5" height="9" rx="3.2" fill="#0f172a"/>
+    <rect x="57.5" y="45" width="6.5" height="9" rx="3.2" fill="#0f172a"/>
+    <circle cx="54" cy="57" r="1.8" fill="#fef9e7" stroke="#0f172a" stroke-width="1.4"/>
+    <path d="M43 61 Q54 64 65 61 C65 67, 60 69, 54 69 C48 69, 43 67, 43 61 Z"
+          fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+  </g>
+</svg>

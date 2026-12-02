@@ -41,15 +41,21 @@ const required = [
   'css/cursor.css',
   'css/neumorphic-player.css',
   'css/karaoke-flip.css',
+  'css/arcade.css',
   'js/app.js',
   'js/player.js',
   'js/mascot.js',
   'js/cursor.js',
   'js/sound-effects.js',
+  'js/arcade.js',
   'js/data/songs.js',
   'js/data/news.js',
+  'js/data/trivia.js',
   'assets/images/favicon-snoopy-111.svg',
-  'assets/images/milo-crown-logo.svg'
+  'assets/images/milo-crown-logo.svg',
+  'assets/images/mini-milo-j.svg',
+  'assets/images/trivia-banner.svg',
+  'assets/images/mini-milo-construction.svg'
 ];
 
 const missing = required.filter(rel => !fs.existsSync(path.join(DIST, rel)));

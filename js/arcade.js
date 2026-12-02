@@ -1,0 +1,1472 @@
+/**
+ * ====================================================================
+ * MILO J - ZONA ARCADE / JUEGOS (100% OFFLINE · LOCALSTORAGE POR USUARIO)
+ * ====================================================================
+ * - No pausa ni interfiere con la música de MiloPlayer.
+ * - Incluye 2 minijuegos:
+ *   1. Atrapa Notas (Canvas responsivo PC/móvil + silenciador de SFX)
+ *   2. Trivia Milo J (10 preguntas por partida con retroalimentación inmediata)
+ * - Progreso guardado exclusivamente en localStorage del visitante.
+ */
+
+(function initMiloArcade() {
+  const STORAGE_KEY = 'milojArcadeProgress_v1';
+
+  const DEFAULT_PROGRESS = () => ({
+    totalPoints: 0,
+    gamesPlayed: 0,
+    catch: {
+      bestScore: 0,
+      gamesPlayed: 0,
+      notesCaught: 0,
+      vinylsCaught: 0
+    },
+    trivia: {
+      bestScore: 0,
+      bestCorrect: 0,
+      gamesPlayed: 0,
+      totalCorrect: 0
+    }
+  });
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return DEFAULT_PROGRESS();
+      const parsed = JSON.parse(raw);
+      const base = DEFAULT_PROGRESS();
+      return {
+        totalPoints: Number(parsed.totalPoints) || 0,
+        gamesPlayed: Number(parsed.gamesPlayed) || 0,
+        catch: {
+          bestScore: Number(parsed.catch?.bestScore) || 0,
+          gamesPlayed: Number(parsed.catch?.gamesPlayed) || 0,
+          notesCaught: Number(parsed.catch?.notesCaught) || 0,
+          vinylsCaught: Number(parsed.catch?.vinylsCaught) || 0
+        },
+        trivia: {
+          bestScore: Number(parsed.trivia?.bestScore) || 0,
+          bestCorrect: Number(parsed.trivia?.bestCorrect) || 0,
+          gamesPlayed: Number(parsed.trivia?.gamesPlayed) || 0,
+          totalCorrect: Number(parsed.trivia?.totalCorrect) || 0
+        }
+      };
+    } catch (e) {
+      return DEFAULT_PROGRESS();
+    }
+  }
+
+  function saveProgress(data) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (e) {}
+  }
+
+  function shuffleArray(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  const TROPHY_ICON_SVG = (size = 24) => `
+    <svg class="arcade-ui-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M6 4h12v5a6 6 0 0 1-12 0V4Z" fill="#facc15" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M6 6H3.5a1.5 1.5 0 0 0-1.5 1.5v1A3.5 3.5 0 0 0 5.5 12H6" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M18 6h2.5A1.5 1.5 0 0 1 22 7.5v1A3.5 3.5 0 0 1 18.5 12H18" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M12 15v4" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+      <path d="M8 20h8" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>
+  `;
+
+  const REPLAY_ICON_SVG = (size = 18) => `
+    <svg class="arcade-ui-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+      <polyline points="21 3 21 9 15 9"/>
+    </svg>
+  `;
+
+  class MiloArcadeController {
+    constructor(rootEl) {
+      this.root = rootEl;
+      if (!this.root) return;
+
+      this.progress = loadProgress();
+      this.screen = 'menu'; // 'menu' | 'catch' | 'trivia'
+      this.resetConfirmPending = false;
+
+      // Estado Atrapa Notas
+      this.catchState = null;
+      this.catchRaf = null;
+
+      // Estado Trivia
+      this.triviaState = null;
+
+      this.renderShell();
+      this._bindGlobalEvents();
+      this.showMenu();
+
+      if (window.MiniMiloSprite) {
+        window.MiniMiloSprite.onReady(() => this._syncCharacterImages());
+      }
+    }
+
+    _getSpriteInfo() {
+      return window.MiniMiloSprite
+        ? window.MiniMiloSprite.getState()
+        : { src: 'assets/images/mini-milo-j.svg', drawable: null, aspectRatio: 220 / 380, isOpaqueRect: false };
+    }
+
+    _syncCharacterImages() {
+      const sprite = this._getSpriteInfo();
+      this.root.querySelectorAll('.arcade-milo-sprite').forEach(img => {
+        img.src = sprite.src;
+        img.classList.toggle('is-circular-badge', !!sprite.isOpaqueRect);
+        if (img.parentElement) {
+          img.parentElement.classList.toggle('is-circular-badge', !!sprite.isOpaqueRect);
+          img.parentElement.classList.toggle('is-cutout', !sprite.isOpaqueRect);
+        }
+      });
+      if (this.screen === 'catch' && this.catchState && !this.catchState.running) {
+        this._drawCatchFrame();
+      }
+    }
+
+    _isMuted() {
+      return !!(window.soundFX && window.soundFX.muted);
+    }
+
+    _toggleSfxMute() {
+      if (!window.soundFX) return;
+      const muted = window.soundFX.toggleMute();
+      if (window.showToast) {
+        window.showToast(
+          muted ? 'Efectos de sonido silenciados (tu música sigue sonando)' : 'Efectos de sonido activados',
+          'info'
+        );
+      }
+      this._updateSfxButtons();
+    }
+
+    _updateSfxButtons() {
+      const muted = this._isMuted();
+      this.root.querySelectorAll('[data-sfx-toggle]').forEach(btn => {
+        btn.innerHTML = muted
+          ? '<span>🔇</span><span>SFX Off</span>'
+          : '<span>🔊</span><span>SFX On</span>';
+        btn.classList.toggle('is-muted', muted);
+        btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+        btn.title = muted
+          ? 'Activar efectos de sonido del juego'
+          : 'Silenciar efectos de sonido (no afecta la música)';
+      });
+    }
+
+    _bindGlobalEvents() {
+      document.addEventListener('soundMuteChanged', () => this._updateSfxButtons());
+
+      document.addEventListener('tabChanged', e => {
+        if (e.detail?.tab !== 'juegos' && this.catchState && this.catchState.running && !this.catchState.paused) {
+          this._pauseCatchGame(true);
+        }
+      });
+
+      this._onKeyDown = e => {
+        if (this.screen !== 'catch' || !this.catchState || !this.catchState.running) return;
+        const view = document.getElementById('view-juegos');
+        if (!view || !view.classList.contains('active')) return;
+
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          this.catchState.keys.left = true;
+          e.preventDefault();
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          this.catchState.keys.right = true;
+          e.preventDefault();
+        } else if (e.key === ' ' || e.key === 'Escape') {
+          if (e.key === ' ') e.preventDefault();
+          this._toggleCatchPause();
+        }
+      };
+
+      this._onKeyUp = e => {
+        if (!this.catchState) return;
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          this.catchState.keys.left = false;
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          this.catchState.keys.right = false;
+        }
+      };
+
+      window.addEventListener('keydown', this._onKeyDown);
+      window.addEventListener('keyup', this._onKeyUp);
+    }
+
+    renderShell() {
+      this.root.innerHTML = `
+        <div class="arcade-header">
+          <div class="section-sticker-badge">✦ ZONA ARCADE · 100% SIN INTERNET ✦</div>
+          <h2>Juegos &amp; Arcade Milo J</h2>
+          <p>Juega sin pausar tu música · Progreso guardado en este dispositivo</p>
+        </div>
+        <div id="arcadeStage" class="arcade-stage"></div>
+      `;
+      this.stage = this.root.querySelector('#arcadeStage');
+    }
+
+    /* =================================================================
+       PANTALLA 1: MENÚ PRINCIPAL DEL ARCADE
+       ================================================================= */
+    showMenu() {
+      this._stopCatchLoop();
+      this.screen = 'menu';
+      this.resetConfirmPending = false;
+      const sprite = this._getSpriteInfo();
+      const p = this.progress;
+
+      this.stage.innerHTML = `
+        <div class="arcade-hero-banner">
+          <div class="arcade-hero-avatar ${sprite.isOpaqueRect ? 'is-circular-badge' : 'is-cutout'}">
+            <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
+          </div>
+          <div class="arcade-hero-info">
+            <div class="arcade-hero-top-row">
+              <span class="arcade-offline-pill">⚡ 100% Offline</span>
+              <button class="btn-arcade-sfx" data-sfx-toggle></button>
+            </div>
+            <h3>¡Listo pa' jugar con Mini Milo J!</h3>
+            <p>Atrapa notas musicales, suma monedas y demuestra cuánto sabes de <strong>111</strong>, <strong>166</strong> y <strong>En Dormir Sin Madrid</strong>.</p>
+          </div>
+        </div>
+
+        <div class="arcade-stats-grid" aria-label="Tu progreso local">
+          <div class="arcade-stat-card">
+            <span class="stat-emoji stat-svg-wrap">${TROPHY_ICON_SVG(26)}</span>
+            <strong class="stat-value">${p.totalPoints}</strong>
+            <span class="stat-label">Puntos acumulados</span>
+          </div>
+          <div class="arcade-stat-card">
+            <span class="stat-emoji">🎵</span>
+            <strong class="stat-value">${p.catch.bestScore}</strong>
+            <span class="stat-label">Récord Atrapa Notas</span>
+          </div>
+          <div class="arcade-stat-card">
+            <span class="stat-emoji">🧠</span>
+            <strong class="stat-value">${p.trivia.bestCorrect}/10</strong>
+            <span class="stat-label">Récord Trivia (${p.trivia.bestScore} pts)</span>
+          </div>
+          <div class="arcade-stat-card">
+            <span class="stat-emoji">🎮</span>
+            <strong class="stat-value">${p.gamesPlayed}</strong>
+            <span class="stat-label">Partidas jugadas</span>
+          </div>
+        </div>
+
+        <div class="arcade-menu-grid">
+          <article class="arcade-game-card">
+            <div class="game-card-badge">MINIJUEGO 1 · REFLEJOS</div>
+            <div class="game-card-visual catch-visual">
+              <div class="visual-icons-float" aria-hidden="true">
+                <span class="v-note">♪</span>
+                <span class="v-vinyl">💿</span>
+                <span class="v-toxic">☠️</span>
+              </div>
+              <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite game-card-char ${sprite.isOpaqueRect ? 'is-circular-badge' : ''}" draggable="false" />
+            </div>
+            <div class="game-card-body">
+              <h4>Atrapa Notas</h4>
+              <p>Mueve a Mini Milo J con teclado, mouse o deslizando el dedo. Atrapa notas musicales (<strong>+10 pts</strong>) y vinilos dorados (<strong>+25 pts</strong>). Esquiva notas tóxicas y discos rotos (<strong>3 vidas</strong>).</p>
+              <div class="game-card-meta">
+                <span>🏆 Récord: <strong>${p.catch.bestScore} pts</strong></span>
+                <span>🕹️ ${p.catch.gamesPlayed} partidas</span>
+              </div>
+              <button class="btn-play-game" id="btnStartCatchMode">▶ Jugar Atrapa Notas</button>
+            </div>
+          </article>
+
+          <article class="arcade-game-card">
+            <div class="game-card-badge">MINIJUEGO 2 · CONOCIMIENTO</div>
+            <div class="game-card-visual trivia-visual">
+              <img
+                src="assets/images/trivia-banner.png"
+                alt="Escenario de Trivia Milo J"
+                class="trivia-banner-img"
+                onerror="this.onerror=null; this.src='assets/images/trivia-banner.svg';"
+              />
+            </div>
+            <div class="game-card-body">
+              <h4>Trivia Milo J</h4>
+              <p><strong>10 preguntas</strong> aleatorias por partida sobre sus canciones, álbumes (<em>111</em>, <em>En Dormir Sin Madrid</em>, <em>166</em>) y letras para completar con respuesta inmediata.</p>
+              <div class="game-card-meta">
+                <span>🏆 Mejor: <strong>${p.trivia.bestCorrect}/10 (${p.trivia.bestScore} pts)</strong></span>
+                <span>🕹️ ${p.trivia.gamesPlayed} partidas</span>
+              </div>
+              <button class="btn-play-game" id="btnStartTriviaMode">▶ Jugar Trivia Milo J</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="arcade-local-footer">
+          <span class="local-note">💾 Tu progreso se guarda solo en este dispositivo (inicia desde 0 para cada visitante).</span>
+          <button class="btn-reset-progress" id="btnResetArcadeProgress">🗑️ Reiniciar progreso</button>
+        </div>
+      `;
+
+      this._updateSfxButtons();
+
+      this.stage.querySelector('[data-sfx-toggle]')?.addEventListener('click', () => this._toggleSfxMute());
+      this.stage.querySelector('#btnStartCatchMode')?.addEventListener('click', () => {
+        if (window.soundFX?.playPop) window.soundFX.playPop(640);
+        this.openCatchGame();
+      });
+      this.stage.querySelector('#btnStartTriviaMode')?.addEventListener('click', () => {
+        if (window.soundFX?.playPop) window.soundFX.playPop(680);
+        this.openTriviaGame();
+      });
+
+      const resetBtn = this.stage.querySelector('#btnResetArcadeProgress');
+      resetBtn?.addEventListener('click', () => {
+        if (!this.resetConfirmPending) {
+          this.resetConfirmPending = true;
+          resetBtn.textContent = '⚠️ Toca otra vez para confirmar';
+          resetBtn.classList.add('confirming');
+          setTimeout(() => {
+            if (this.resetConfirmPending && resetBtn.isConnected) {
+              this.resetConfirmPending = false;
+              resetBtn.textContent = '🗑️ Reiniciar progreso';
+              resetBtn.classList.remove('confirming');
+            }
+          }, 3500);
+          return;
+        }
+        this.progress = DEFAULT_PROGRESS();
+        saveProgress(this.progress);
+        if (window.soundFX?.playPop) window.soundFX.playPop(420);
+        if (window.showToast) window.showToast('Progreso Arcade reiniciado a 0', 'info');
+        this.showMenu();
+      });
+    }
+
+    /* =================================================================
+       MINIJUEGO 1: ATRAPA NOTAS (HTML5 CANVAS 100% OFFLINE)
+       ================================================================= */
+    openCatchGame() {
+      this._stopCatchLoop();
+      this.screen = 'catch';
+      const sprite = this._getSpriteInfo();
+
+      this.stage.innerHTML = `
+        <div class="arcade-game-shell">
+          <div class="arcade-topbar">
+            <button class="btn-arcade-back" id="btnCatchBack">← Menú</button>
+            <div class="arcade-topbar-title">🎵 Atrapa Notas</div>
+            <div class="arcade-topbar-actions">
+              <button class="btn-arcade-sfx" data-sfx-toggle></button>
+              <button class="btn-arcade-pause" id="btnCatchPause" title="Pausar / Reanudar">⏸</button>
+            </div>
+          </div>
+
+          <div class="catch-hud">
+            <div class="hud-pill">
+              <span class="hud-label">PUNTOS</span>
+              <strong id="catchScoreVal">0</strong>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-label">NIVEL</span>
+              <strong id="catchLevelVal">1</strong>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-label">RÉCORD</span>
+              <strong id="catchBestVal">${this.progress.catch.bestScore}</strong>
+            </div>
+            <div class="hud-pill hud-lives">
+              <span class="hud-label">VIDAS</span>
+              <strong id="catchLivesVal">❤️❤️❤️</strong>
+            </div>
+          </div>
+
+          <div class="catch-canvas-wrap">
+            <canvas id="catchGameCanvas" width="480" height="560"></canvas>
+
+            <div class="catch-overlay active" id="catchOverlay">
+              <div class="catch-overlay-card" id="catchOverlayCard">
+                <div class="overlay-char-wrap ${sprite.isOpaqueRect ? 'is-circular-badge' : 'is-cutout'}">
+                  <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
+                </div>
+                <h3>Atrapa Notas</h3>
+                <div class="catch-legend">
+                  <span>🎵 Nota musical: <strong>+10 pts</strong></span>
+                  <span>💿 Vinilo dorado: <strong>+25 pts</strong></span>
+                  <span>🧪 Nota tóxica / disco roto: <strong>-1 vida</strong></span>
+                </div>
+                <p class="catch-controls-hint">
+                  PC: Flechas / A-D o mueve el mouse<br />
+                  Teléfono: Desliza el dedo o usa los botones
+                </p>
+                <button class="btn-play-game" id="btnCatchLaunch">▶ Empezar partida</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="catch-touch-pad" aria-label="Controles táctiles">
+            <button class="touch-dir-btn" id="btnTouchLeft" aria-label="Mover a la izquierda">◀ Izquierda</button>
+            <button class="touch-dir-btn" id="btnTouchRight" aria-label="Mover a la derecha">Derecha ▶</button>
+          </div>
+        </div>
+      `;
+
+      this._updateSfxButtons();
+
+      const canvas = this.stage.querySelector('#catchGameCanvas');
+      const overlay = this.stage.querySelector('#catchOverlay');
+      const overlayCard = this.stage.querySelector('#catchOverlayCard');
+
+      this.catchState = {
+        canvas,
+        ctx: canvas.getContext('2d'),
+        logicalW: 480,
+        logicalH: 560,
+        running: false,
+        paused: false,
+        score: 0,
+        lives: 3,
+        notesCaught: 0,
+        vinylsCaught: 0,
+        elapsed: 0,
+        spawnTimer: 0,
+        invulnTimer: 0,
+        shakeTimer: 0,
+        lastTs: 0,
+        player: {
+          x: 240,
+          y: 444,
+          w: 66,
+          h: 108,
+          tilt: 0,
+          bounce: 0,
+          pointerTargetX: null
+        },
+        keys: { left: false, right: false, touchLeft: false, touchRight: false },
+        items: [],
+        particles: [],
+        popups: [],
+        overlay,
+        overlayCard
+      };
+
+      this._setupCanvasHiDPI();
+      this._bindCatchInputs();
+      this._drawCatchFrame(0);
+    }
+
+    _setupCanvasHiDPI() {
+      const st = this.catchState;
+      if (!st || !st.canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      st.canvas.width = st.logicalW * dpr;
+      st.canvas.height = st.logicalH * dpr;
+      st.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    _bindCatchInputs() {
+      const st = this.catchState;
+      const canvas = st.canvas;
+
+      this.stage.querySelector('#btnCatchBack')?.addEventListener('click', () => {
+        if (window.soundFX?.playPop) window.soundFX.playPop(480);
+        this.showMenu();
+      });
+
+      this.stage.querySelector('[data-sfx-toggle]')?.addEventListener('click', () => this._toggleSfxMute());
+
+      this.stage.querySelector('#btnCatchPause')?.addEventListener('click', () => this._toggleCatchPause());
+
+      this.stage.querySelector('#btnCatchLaunch')?.addEventListener('click', () => this._startCatchMatch());
+
+      // Mouse movement inside canvas
+      const mapClientXToLogical = clientX => {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width) return st.logicalW / 2;
+        return ((clientX - rect.left) / rect.width) * st.logicalW;
+      };
+
+      canvas.addEventListener('mousemove', e => {
+        if (!st.running || st.paused) return;
+        st.player.pointerTargetX = mapClientXToLogical(e.clientX);
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        st.player.pointerTargetX = null;
+      });
+
+      // Touch drag directly on canvas
+      canvas.addEventListener('touchstart', e => {
+        if (!st.running || st.paused) return;
+        if (e.touches && e.touches[0]) {
+          st.player.pointerTargetX = mapClientXToLogical(e.touches[0].clientX);
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', e => {
+        if (!st.running || st.paused) return;
+        if (e.touches && e.touches[0]) {
+          st.player.pointerTargetX = mapClientXToLogical(e.touches[0].clientX);
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', () => {
+        st.player.pointerTargetX = null;
+      }, { passive: true });
+
+      // Tactile buttons below canvas
+      const bindHold = (el, keyName) => {
+        if (!el) return;
+        const start = e => {
+          e.preventDefault();
+          st.player.pointerTargetX = null;
+          st.keys[keyName] = true;
+        };
+        const end = () => { st.keys[keyName] = false; };
+        el.addEventListener('mousedown', start);
+        el.addEventListener('touchstart', start, { passive: false });
+        el.addEventListener('mouseup', end);
+        el.addEventListener('mouseleave', end);
+        el.addEventListener('touchend', end);
+        el.addEventListener('touchcancel', end);
+      };
+      bindHold(this.stage.querySelector('#btnTouchLeft'), 'touchLeft');
+      bindHold(this.stage.querySelector('#btnTouchRight'), 'touchRight');
+    }
+
+    _startCatchMatch() {
+      const st = this.catchState;
+      if (!st) return;
+
+      st.running = true;
+      st.paused = false;
+      st.score = 0;
+      st.lives = 3;
+      st.notesCaught = 0;
+      st.vinylsCaught = 0;
+      st.elapsed = 0;
+      st.spawnTimer = 0.25;
+      st.invulnTimer = 0;
+      st.shakeTimer = 0;
+      st.items = [];
+      st.particles = [];
+      st.popups = [];
+      st.player.x = st.logicalW / 2;
+      st.player.tilt = 0;
+      st.player.bounce = 0;
+      st.player.pointerTargetX = null;
+      st.lastTs = performance.now();
+
+      st.overlay.classList.remove('active');
+      this._updateCatchHUD();
+      const pauseBtn = this.stage.querySelector('#btnCatchPause');
+      if (pauseBtn) pauseBtn.textContent = '⏸';
+
+      if (window.soundFX?.playPop) window.soundFX.playPop(700);
+      this._stopCatchLoop();
+      const tick = ts => {
+        if (!this.catchState || !this.catchState.running) return;
+        const dt = Math.min(0.05, Math.max(0, (ts - st.lastTs) / 1000));
+        st.lastTs = ts;
+        if (!st.paused) {
+          this._updateCatchLogic(dt);
+        }
+        this._drawCatchFrame(dt);
+        this.catchRaf = requestAnimationFrame(tick);
+      };
+      this.catchRaf = requestAnimationFrame(tick);
+    }
+
+    _stopCatchLoop() {
+      if (this.catchRaf) {
+        cancelAnimationFrame(this.catchRaf);
+        this.catchRaf = null;
+      }
+    }
+
+    _toggleCatchPause() {
+      const st = this.catchState;
+      if (!st || !st.running) return;
+      if (st.paused) this._resumeCatchGame();
+      else this._pauseCatchGame(false);
+    }
+
+    _pauseCatchGame(silent = false) {
+      const st = this.catchState;
+      if (!st || !st.running || st.paused) return;
+      st.paused = true;
+      const pauseBtn = this.stage.querySelector('#btnCatchPause');
+      if (pauseBtn) pauseBtn.textContent = '▶';
+      st.overlayCard.innerHTML = `
+        <h3>Juego en pausa</h3>
+        <p class="catch-controls-hint">Tu música sigue sonando sin interrupciones.</p>
+        <div class="overlay-actions">
+          <button class="btn-play-game" id="btnCatchResume">▶ Continuar</button>
+          <button class="btn-secondary-arcade" id="btnCatchQuit">← Volver al Menú</button>
+        </div>
+      `;
+      st.overlay.classList.add('active');
+      st.overlayCard.querySelector('#btnCatchResume')?.addEventListener('click', () => this._resumeCatchGame());
+      st.overlayCard.querySelector('#btnCatchQuit')?.addEventListener('click', () => this.showMenu());
+      if (!silent && window.soundFX?.playPop) window.soundFX.playPop(460);
+    }
+
+    _resumeCatchGame() {
+      const st = this.catchState;
+      if (!st || !st.running || !st.paused) return;
+      st.paused = false;
+      st.lastTs = performance.now();
+      st.overlay.classList.remove('active');
+      const pauseBtn = this.stage.querySelector('#btnCatchPause');
+      if (pauseBtn) pauseBtn.textContent = '⏸';
+      if (window.soundFX?.playPop) window.soundFX.playPop(620);
+    }
+
+    _updateCatchHUD() {
+      const st = this.catchState;
+      if (!st) return;
+      const scoreEl = this.stage.querySelector('#catchScoreVal');
+      const levelEl = this.stage.querySelector('#catchLevelVal');
+      const bestEl = this.stage.querySelector('#catchBestVal');
+      const livesEl = this.stage.querySelector('#catchLivesVal');
+
+      const level = 1 + Math.floor(st.score / 100);
+      if (scoreEl) scoreEl.textContent = String(st.score);
+      if (levelEl) levelEl.textContent = String(level);
+      if (bestEl) bestEl.textContent = String(Math.max(this.progress.catch.bestScore, st.score));
+      if (livesEl) {
+        livesEl.textContent = '❤️'.repeat(Math.max(0, st.lives)) + '🖤'.repeat(Math.max(0, 3 - st.lives));
+      }
+    }
+
+    _getCatchDifficulty(st) {
+      // Sube progresivamente según el puntaje obtenido
+      return Math.min(1, st.score / 850);
+    }
+
+    _spawnCatchItem() {
+      const st = this.catchState;
+      const difficulty = this._getCatchDifficulty(st);
+      const roll = Math.random();
+      const badChance = 0.20 + difficulty * 0.24; // 20% -> 44% con mayor puntaje
+      const vinylChance = 0.15;
+
+      let type = 'note';
+      if (roll < badChance) {
+        type = Math.random() < 0.55 ? 'toxic-note' : 'cracked-vinyl';
+      } else if (roll < badChance + vinylChance) {
+        type = 'vinyl';
+      }
+
+      const margin = 36;
+      const x = margin + Math.random() * (st.logicalW - margin * 2);
+      const baseSpeed = type === 'vinyl' ? 225 : (type === 'toxic-note' || type === 'cracked-vinyl') ? 210 : 185;
+      const vy = baseSpeed + difficulty * 235 + Math.random() * 42;
+
+      st.items.push({
+        type,
+        x,
+        y: -30,
+        vy,
+        vx: (Math.random() - 0.5) * (24 + difficulty * 32),
+        radius: type === 'vinyl' || type === 'cracked-vinyl' ? 22 : 20,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * (3.2 + difficulty * 1.8),
+        doubleBeam: Math.random() > 0.5
+      });
+    }
+
+    _emitCatchParticles(x, y, color, count = 10) {
+      const st = this.catchState;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 60 + Math.random() * 140;
+        st.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 40,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.65,
+          size: 3 + Math.random() * 3.5,
+          color
+        });
+      }
+    }
+
+    _addPopup(x, y, text, color) {
+      this.catchState.popups.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.75,
+        maxLife: 0.75
+      });
+    }
+
+    _updateCatchLogic(dt) {
+      const st = this.catchState;
+      st.elapsed += dt;
+      if (st.invulnTimer > 0) st.invulnTimer = Math.max(0, st.invulnTimer - dt);
+      if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
+      if (st.player.bounce > 0) st.player.bounce = Math.max(0, st.player.bounce - dt * 5);
+
+      // Movimiento del jugador
+      const moveSpeed = 430;
+      const prevX = st.player.x;
+      const moveLeft = st.keys.left || st.keys.touchLeft;
+      const moveRight = st.keys.right || st.keys.touchRight;
+
+      if (moveLeft && !moveRight) {
+        st.player.x -= moveSpeed * dt;
+      } else if (moveRight && !moveLeft) {
+        st.player.x += moveSpeed * dt;
+      } else if (st.player.pointerTargetX !== null) {
+        const diff = st.player.pointerTargetX - st.player.x;
+        st.player.x += diff * Math.min(1, dt * 16);
+      }
+
+      const halfW = st.player.w / 2 + 8;
+      st.player.x = Math.max(halfW, Math.min(st.logicalW - halfW, st.player.x));
+
+      const dx = (st.player.x - prevX) / Math.max(dt, 0.001);
+      const targetTilt = Math.max(-0.14, Math.min(0.14, dx * 0.00035));
+      st.player.tilt += (targetTilt - st.player.tilt) * Math.min(1, dt * 14);
+
+      // Spawn de objetos según dificultad por puntaje
+      const difficulty = this._getCatchDifficulty(st);
+      const spawnInterval = Math.max(0.26, 0.86 - difficulty * 0.54);
+      st.spawnTimer -= dt;
+      if (st.spawnTimer <= 0) {
+        this._spawnCatchItem();
+        st.spawnTimer = spawnInterval;
+      }
+
+      // Hitbox del Mini Milo J
+      const hitLeft = st.player.x - st.player.w * 0.38;
+      const hitRight = st.player.x + st.player.w * 0.38;
+      const hitTop = st.player.y + 8;
+      const hitBottom = st.player.y + st.player.h - 6;
+
+      for (let i = st.items.length - 1; i >= 0; i--) {
+        const item = st.items[i];
+        item.x += item.vx * dt;
+        item.y += item.vy * dt;
+        item.rot += item.rotSpeed * dt;
+
+        if (item.x < 24 || item.x > st.logicalW - 24) {
+          item.vx *= -1;
+          item.x = Math.max(24, Math.min(st.logicalW - 24, item.x));
+        }
+
+        // Colisión círculo vs rectángulo
+        const closestX = Math.max(hitLeft, Math.min(item.x, hitRight));
+        const closestY = Math.max(hitTop, Math.min(item.y, hitBottom));
+        const distSq = (item.x - closestX) ** 2 + (item.y - closestY) ** 2;
+
+        if (distSq <= (item.radius * 0.92) ** 2) {
+          if (item.type === 'note') {
+            st.score += 10;
+            st.notesCaught += 1;
+            st.player.bounce = 1;
+            this._emitCatchParticles(item.x, item.y, '#38bdf8', 10);
+            this._addPopup(item.x, item.y - 10, '+10 ♪', '#0284c7');
+            if (window.soundFX?.playCatchNote) window.soundFX.playCatchNote();
+          } else if (item.type === 'vinyl') {
+            st.score += 25;
+            st.vinylsCaught += 1;
+            st.player.bounce = 1.25;
+            this._emitCatchParticles(item.x, item.y, '#facc15', 16);
+            this._addPopup(item.x, item.y - 12, '+25 💿', '#b45309');
+            if (window.soundFX?.playCatchVinyl) window.soundFX.playCatchVinyl();
+          } else if (item.type === 'toxic-note' || item.type === 'cracked-vinyl') {
+            if (st.invulnTimer <= 0) {
+              st.lives -= 1;
+              st.invulnTimer = 0.95;
+              st.shakeTimer = 0.28;
+              this._emitCatchParticles(item.x, item.y, '#a855f7', 12);
+              this._emitCatchParticles(item.x, item.y, '#84cc16', 6);
+              const msg = item.type === 'cracked-vinyl' ? '¡Disco roto! -1 ❤️' : '¡Nota tóxica! -1 ❤️';
+              this._addPopup(item.x, item.y - 10, msg, '#7e22ce');
+              if (window.soundFX?.playHitObstacle) window.soundFX.playHitObstacle();
+
+              if (st.lives <= 0) {
+                st.items.splice(i, 1);
+                this._updateCatchHUD();
+                this._finishCatchMatch();
+                return;
+              }
+            }
+          }
+
+          st.items.splice(i, 1);
+          this._updateCatchHUD();
+          continue;
+        }
+
+        if (item.y > st.logicalH + 40) {
+          st.items.splice(i, 1);
+        }
+      }
+
+      // Actualizar partículas
+      for (let i = st.particles.length - 1; i >= 0; i--) {
+        const pt = st.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 260 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) st.particles.splice(i, 1);
+      }
+
+      // Actualizar textos flotantes
+      for (let i = st.popups.length - 1; i >= 0; i--) {
+        const pop = st.popups[i];
+        pop.y -= 44 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) st.popups.splice(i, 1);
+      }
+    }
+
+    _finishCatchMatch() {
+      const st = this.catchState;
+      st.running = false;
+      this._stopCatchLoop();
+      if (window.soundFX?.playGameOver) window.soundFX.playGameOver();
+
+      const prevBest = this.progress.catch.bestScore;
+      const isNewRecord = st.score > prevBest;
+
+      this.progress.totalPoints += st.score;
+      this.progress.gamesPlayed += 1;
+      this.progress.catch.gamesPlayed += 1;
+      this.progress.catch.notesCaught += st.notesCaught;
+      this.progress.catch.vinylsCaught += st.vinylsCaught;
+      if (isNewRecord) this.progress.catch.bestScore = st.score;
+      saveProgress(this.progress);
+
+      const sprite = this._getSpriteInfo();
+      st.overlayCard.innerHTML = `
+        <div class="overlay-char-wrap ${sprite.isOpaqueRect ? 'is-circular-badge' : 'is-cutout'}">
+          <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
+        </div>
+        ${isNewRecord ? '<div class="new-record-pill">🏆 ¡NUEVO RÉCORD PERSONAL!</div>' : ''}
+        <h3>¡Fin de la partida!</h3>
+        <div class="gameover-score-big">${st.score} <span>pts</span></div>
+        <div class="gameover-breakdown">
+          <span>🎵 Notas: <strong>${st.notesCaught}</strong></span>
+          <span>💿 Vinilos: <strong>${st.vinylsCaught}</strong></span>
+          <span class="breakdown-inline-icon">${TROPHY_ICON_SVG(16)} Total acumulado: <strong>${this.progress.totalPoints}</strong></span>
+        </div>
+        <div class="overlay-actions">
+          <button class="btn-play-game" id="btnCatchReplay">${REPLAY_ICON_SVG(18)}<span>Jugar de nuevo</span></button>
+          <button class="btn-secondary-arcade" id="btnCatchToMenu">← Volver al Menú</button>
+        </div>
+      `;
+      st.overlay.classList.add('active');
+      st.overlayCard.querySelector('#btnCatchReplay')?.addEventListener('click', () => this._startCatchMatch());
+      st.overlayCard.querySelector('#btnCatchToMenu')?.addEventListener('click', () => this.showMenu());
+    }
+
+    _drawCatchFrame() {
+      const st = this.catchState;
+      if (!st || !st.ctx) return;
+      const ctx = st.ctx;
+      const W = st.logicalW;
+      const H = st.logicalH;
+
+      ctx.save();
+      if (st.shakeTimer > 0) {
+        const mag = (st.shakeTimer / 0.28) * 6;
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
+
+      // Fondo cielo pastel estilo Milo J
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#e0f2fe');
+      bgGrad.addColorStop(0.65, '#f2f8ff');
+      bgGrad.addColorStop(1, '#dbeafe');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Detalles sutiles de nubes y estrellas
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.beginPath();
+      ctx.arc(76, 86, 30, 0, Math.PI * 2);
+      ctx.arc(105, 80, 36, 0, Math.PI * 2);
+      ctx.arc(136, 88, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(365, 130, 24, 0, Math.PI * 2);
+      ctx.arc(392, 124, 30, 0, Math.PI * 2);
+      ctx.arc(418, 132, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Marca de agua sutil
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.08)';
+      ctx.font = '800 48px "Bebas Neue", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('166 · MORÓN', W / 2, H * 0.45);
+
+      // Piso de escenario
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(0, H - 28, W, 28);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, H - 28);
+      ctx.lineTo(W, H - 28);
+      ctx.stroke();
+
+      // Dibujar ítems cayendo (100% transparentes sin fondos cuadrados/blancos)
+      for (const item of st.items) {
+        ctx.save();
+        ctx.translate(item.x, item.y);
+
+        if (item.type === 'note') {
+          ctx.rotate(Math.sin(item.rot) * 0.22);
+          const noteGrad = ctx.createLinearGradient(-14, -18, 14, 18);
+          noteGrad.addColorStop(0, '#38bdf8');
+          noteGrad.addColorStop(1, '#0284c7');
+          ctx.fillStyle = noteGrad;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.4;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+
+          if (item.doubleBeam) {
+            // Doble corchea transparente
+            ctx.beginPath();
+            ctx.moveTo(-6, 10);
+            ctx.lineTo(-6, -13);
+            ctx.lineTo(11, -17);
+            ctx.lineTo(11, 6);
+            ctx.lineWidth = 4.2;
+            ctx.strokeStyle = '#0f172a';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-6, 10);
+            ctx.lineTo(-6, -13);
+            ctx.lineTo(11, -17);
+            ctx.lineTo(11, 6);
+            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = '#0284c7';
+            ctx.stroke();
+
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.ellipse(-10, 11, 6.5, 4.8, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(7, 7, 6.5, 4.8, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            // Corchea simple transparente
+            ctx.beginPath();
+            ctx.ellipse(-4, 10, 7.5, 5.5, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(2, 9);
+            ctx.lineTo(2, -16);
+            ctx.quadraticCurveTo(14, -12, 12, -2);
+            ctx.lineWidth = 4.6;
+            ctx.strokeStyle = '#0f172a';
+            ctx.stroke();
+
+            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = '#38bdf8';
+            ctx.stroke();
+          }
+        } else if (item.type === 'vinyl') {
+          ctx.rotate(item.rot);
+          // Disco dorado circular transparente alrededor
+          const gold = ctx.createRadialGradient(-5, -5, 2, 0, 0, 21);
+          gold.addColorStop(0, '#fef9c3');
+          gold.addColorStop(0.5, '#facc15');
+          gold.addColorStop(1, '#ca8a04');
+          ctx.fillStyle = gold;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 20.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(0, 0, 14.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#0284c7';
+          ctx.beginPath();
+          ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Destello dorado
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(-9, -9, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (item.type === 'toxic-note') {
+          // Nota musical dañada/venenosa (morado + verde tóxico con burbujas y espinas)
+          ctx.rotate(Math.sin(item.rot) * 0.35);
+
+          // Espinas tóxicas alrededor
+          ctx.strokeStyle = '#84cc16';
+          ctx.lineWidth = 2.2;
+          for (let s = 0; s < 5; s++) {
+            const ang = (Math.PI * 2 * s) / 5 + 0.3;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * 11, 5 + Math.sin(ang) * 9);
+            ctx.lineTo(Math.cos(ang) * 18, 5 + Math.sin(ang) * 15);
+            ctx.stroke();
+          }
+
+          const toxicGrad = ctx.createLinearGradient(-12, -16, 12, 16);
+          toxicGrad.addColorStop(0, '#9333ea');
+          toxicGrad.addColorStop(0.65, '#6b21a8');
+          toxicGrad.addColorStop(1, '#65a30d');
+
+          ctx.fillStyle = toxicGrad;
+          ctx.strokeStyle = '#3b0764';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.ellipse(-4, 9, 8, 6, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(2, 8);
+          ctx.lineTo(2, -16);
+          ctx.lineTo(13, -10);
+          ctx.lineWidth = 4.6;
+          ctx.strokeStyle = '#3b0764';
+          ctx.stroke();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = '#a855f7';
+          ctx.stroke();
+
+          // Grieta verde ácida + burbujas tóxicas
+          ctx.strokeStyle = '#bef264';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-8, 6);
+          ctx.lineTo(-3, 9);
+          ctx.lineTo(-5, 13);
+          ctx.stroke();
+
+          ctx.fillStyle = '#a3e635';
+          ctx.strokeStyle = '#3b0764';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(-12, -4, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(11, 2, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // Disco roto / agrietado morado-oscuro con grietas tóxicas
+          ctx.rotate(item.rot * 0.75);
+          ctx.fillStyle = '#2e1065';
+          ctx.strokeStyle = '#a855f7';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, 20, 0.35, Math.PI * 2 - 0.35);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Grietas verdes/moradas
+          ctx.strokeStyle = '#a3e635';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-2, -1);
+          ctx.lineTo(-10, -10);
+          ctx.lineTo(-14, -7);
+          ctx.moveTo(-2, 2);
+          ctx.lineTo(-6, 12);
+          ctx.lineTo(-11, 15);
+          ctx.moveTo(2, -3);
+          ctx.lineTo(9, -12);
+          ctx.stroke();
+
+          // Centro roto
+          ctx.fillStyle = '#7e22ce';
+          ctx.beginPath();
+          ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Dibujar personaje Mini Milo J
+      const p = st.player;
+      const blinkSkip = st.invulnTimer > 0 && Math.floor(st.invulnTimer * 16) % 2 === 0;
+      if (!blinkSkip) {
+        // Sombra en el suelo
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(p.x, H - 24, 28, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sprite = this._getSpriteInfo();
+        const bounceOffset = Math.sin(p.bounce * Math.PI) * 8;
+        const scalePop = 1 + Math.sin(p.bounce * Math.PI) * 0.08;
+
+        ctx.save();
+        ctx.translate(p.x, p.y + p.h / 2 - bounceOffset);
+        ctx.rotate(p.tilt);
+        ctx.scale(scalePop, scalePop);
+
+        if (sprite.drawable) {
+          const drawH = p.h;
+          const drawW = Math.min(82, Math.max(54, drawH * (sprite.aspectRatio || 0.58)));
+
+          if (sprite.isOpaqueRect) {
+            // Nunca dibujar cuadrado blanco: recortar en óvalo limpio
+            ctx.beginPath();
+            ctx.ellipse(0, 0, drawW * 0.52, drawH * 0.48, 0, 0, Math.PI * 2);
+            ctx.clip();
+          }
+          ctx.drawImage(sprite.drawable, -drawW / 2, -drawH / 2, drawW, drawH);
+        } else {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Partículas
+      for (const pt of st.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Textos flotantes (+10, +25, -1 vida)
+      for (const pop of st.popups) {
+        ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+        ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.strokeText(pop.text, pop.x, pop.y);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+      }
+      ctx.globalAlpha = 1;
+
+      if (st.invulnTimer > 0.72) {
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      ctx.restore();
+    }
+
+    /* =================================================================
+       MINIJUEGO 2: TRIVIA MILO J (10 PREGUNTAS · FEEDBACK INMEDIATO)
+       ================================================================= */
+    openTriviaGame() {
+      this._stopCatchLoop();
+      this.screen = 'trivia';
+
+      const bank = window.TRIVIA_DATA || [];
+      const selected = shuffleArray(bank).slice(0, 10).map(q => {
+        const indexedOptions = q.options.map((text, idx) => ({
+          text,
+          isCorrect: idx === q.correctIndex
+        }));
+        return {
+          ...q,
+          shuffledOptions: shuffleArray(indexedOptions)
+        };
+      });
+
+      this.triviaState = {
+        questions: selected,
+        currentIdx: 0,
+        score: 0,
+        correctCount: 0,
+        streak: 0,
+        answered: false
+      };
+
+      this._renderTriviaQuestion();
+    }
+
+    _renderTriviaQuestion() {
+      const ts = this.triviaState;
+      if (!ts || !ts.questions.length) {
+        this.stage.innerHTML = `<div class="empty-state"><h3>No hay preguntas disponibles</h3></div>`;
+        return;
+      }
+
+      const q = ts.questions[ts.currentIdx];
+      const total = ts.questions.length;
+      const pct = ((ts.currentIdx + (ts.answered ? 1 : 0)) / total) * 100;
+      const sprite = this._getSpriteInfo();
+      const letters = ['A', 'B', 'C', 'D'];
+
+      this.stage.innerHTML = `
+        <div class="arcade-game-shell trivia-shell">
+          <div class="arcade-topbar">
+            <button class="btn-arcade-back" id="btnTriviaBack">← Menú</button>
+            <div class="arcade-topbar-title">🧠 Trivia Milo J</div>
+            <div class="arcade-topbar-actions">
+              <button class="btn-arcade-sfx" data-sfx-toggle></button>
+            </div>
+          </div>
+
+          <div class="trivia-progress-row">
+            <span>Pregunta <strong>${ts.currentIdx + 1}</strong> de <strong>${total}</strong></span>
+            <span>Puntaje: <strong id="triviaScoreVal">${ts.score} pts</strong> · Aciertos: <strong>${ts.correctCount}</strong>${ts.streak >= 2 ? ` · 🔥 Racha ${ts.streak}` : ''}</span>
+          </div>
+          <div class="trivia-progress-bar">
+            <div class="trivia-progress-fill" style="width:${pct}%"></div>
+          </div>
+
+          <div class="trivia-card">
+            <div class="trivia-card-top">
+              <span class="trivia-cat-badge">${q.category}</span>
+              <div class="trivia-mini-mascot ${sprite.isOpaqueRect ? 'is-circular-badge' : 'is-cutout'}" id="triviaMascotReaction">
+                <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
+              </div>
+            </div>
+
+            <h3 class="trivia-question-text">${q.question}</h3>
+
+            <div class="trivia-options" id="triviaOptions">
+              ${q.shuffledOptions.map((opt, idx) => `
+                <button class="trivia-option-btn" data-opt-idx="${idx}">
+                  <span class="opt-letter">${letters[idx]}</span>
+                  <span class="opt-text">${opt.text}</span>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="trivia-feedback" id="triviaFeedback" style="display:none;"></div>
+
+            <div class="trivia-next-wrap" id="triviaNextWrap" style="display:none;">
+              <button class="btn-play-game" id="btnTriviaNext">
+                ${ts.currentIdx + 1 >= total ? 'Ver resultados 🏆' : 'Siguiente pregunta →'}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      this._updateSfxButtons();
+
+      this.stage.querySelector('#btnTriviaBack')?.addEventListener('click', () => {
+        if (window.soundFX?.playPop) window.soundFX.playPop(480);
+        this.showMenu();
+      });
+      this.stage.querySelector('[data-sfx-toggle]')?.addEventListener('click', () => this._toggleSfxMute());
+
+      this.stage.querySelectorAll('.trivia-option-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (ts.answered) return;
+          const idx = parseInt(btn.getAttribute('data-opt-idx'), 10);
+          this._handleTriviaAnswer(idx);
+        });
+      });
+
+      this.stage.querySelector('#btnTriviaNext')?.addEventListener('click', () => {
+        if (window.soundFX?.playPop) window.soundFX.playPop(600);
+        if (ts.currentIdx + 1 >= ts.questions.length) {
+          this._finishTriviaMatch();
+        } else {
+          ts.currentIdx += 1;
+          ts.answered = false;
+          this._renderTriviaQuestion();
+        }
+      });
+    }
+
+    _handleTriviaAnswer(chosenIdx) {
+      const ts = this.triviaState;
+      const q = ts.questions[ts.currentIdx];
+      ts.answered = true;
+
+      const chosen = q.shuffledOptions[chosenIdx];
+      const isCorrect = !!chosen?.isCorrect;
+
+      let gained = 0;
+      if (isCorrect) {
+        ts.streak += 1;
+        ts.correctCount += 1;
+        gained = ts.streak >= 2 ? 15 : 10;
+        ts.score += gained;
+        if (window.soundFX?.playCorrect) window.soundFX.playCorrect();
+      } else {
+        ts.streak = 0;
+        if (window.soundFX?.playWrong) window.soundFX.playWrong();
+      }
+
+      const buttons = this.stage.querySelectorAll('.trivia-option-btn');
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        const opt = q.shuffledOptions[idx];
+        if (opt.isCorrect) {
+          btn.classList.add('is-correct');
+        } else if (idx === chosenIdx && !opt.isCorrect) {
+          btn.classList.add('is-wrong');
+        } else {
+          btn.classList.add('is-dimmed');
+        }
+      });
+
+      const mascot = this.stage.querySelector('#triviaMascotReaction');
+      if (mascot) {
+        mascot.classList.add(isCorrect ? 'react-happy' : 'react-sad');
+      }
+
+      const scoreEl = this.stage.querySelector('#triviaScoreVal');
+      if (scoreEl) scoreEl.textContent = `${ts.score} pts`;
+
+      const fb = this.stage.querySelector('#triviaFeedback');
+      if (fb) {
+        fb.style.display = 'block';
+        fb.className = `trivia-feedback ${isCorrect ? 'fb-correct' : 'fb-wrong'}`;
+        fb.innerHTML = `
+          <div class="fb-title">
+            ${isCorrect
+              ? `✅ ¡Correcto! +${gained} pts${ts.streak >= 2 ? ` (🔥 racha x${ts.streak})` : ''}`
+              : '❌ ¡Casi! Esa no era'}
+          </div>
+          <p class="fb-exp">${q.explanation}</p>
+        `;
+      }
+
+      const nextWrap = this.stage.querySelector('#triviaNextWrap');
+      if (nextWrap) nextWrap.style.display = 'flex';
+    }
+
+    _finishTriviaMatch() {
+      const ts = this.triviaState;
+      const total = ts.questions.length;
+      const prevBestScore = this.progress.trivia.bestScore;
+      const isNewRecord = ts.score > prevBestScore || ts.correctCount > this.progress.trivia.bestCorrect;
+
+      this.progress.totalPoints += ts.score;
+      this.progress.gamesPlayed += 1;
+      this.progress.trivia.gamesPlayed += 1;
+      this.progress.trivia.totalCorrect += ts.correctCount;
+      if (ts.score > this.progress.trivia.bestScore) this.progress.trivia.bestScore = ts.score;
+      if (ts.correctCount > this.progress.trivia.bestCorrect) this.progress.trivia.bestCorrect = ts.correctCount;
+      saveProgress(this.progress);
+
+      if (ts.correctCount >= 6 && window.soundFX?.playChime) window.soundFX.playChime();
+      else if (window.soundFX?.playPop) window.soundFX.playPop(540);
+
+      let rankTitle = '🎵 Calentando en el 1708';
+      let rankDesc = '¡Escucha un poco más en la pestaña Canciones e inténtalo de nuevo!';
+      if (ts.correctCount >= 9) {
+        rankTitle = '👑 Leyenda Vitalicia de Morón';
+        rankDesc = '¡Sabes absolutamente todo de 111, 166 y En Dormir Sin Madrid!';
+      } else if (ts.correctCount >= 7) {
+        rankTitle = '💿 Fan Oficial del 166';
+        rankDesc = '¡Gran nivel! Te sabes casi todas las letras e historias.';
+      } else if (ts.correctCount >= 4) {
+        rankTitle = '🚌 Pasajero del Colectivo 166';
+        rankDesc = '¡Vas por muy buen camino, sigue sumando puntos!';
+      }
+
+      const sprite = this._getSpriteInfo();
+      this.stage.innerHTML = `
+        <div class="arcade-game-shell">
+          <div class="trivia-results-card">
+            <div class="overlay-char-wrap ${sprite.isOpaqueRect ? 'is-circular-badge' : 'is-cutout'}">
+              <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
+            </div>
+            ${isNewRecord ? '<div class="new-record-pill">🏆 ¡NUEVO RÉCORD EN TRIVIA!</div>' : ''}
+            <div class="results-rank">${rankTitle}</div>
+            <h3>${ts.correctCount} de ${total} respuestas correctas</h3>
+
+            <div class="trivia-trophy-badge" aria-label="Puntaje obtenido: ${ts.score} puntos">
+              <div class="trophy-glow" aria-hidden="true"></div>
+              <svg class="trophy-svg" viewBox="0 0 120 120" width="94" height="94" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="goldCupGrad" x1="20" y1="14" x2="100" y2="96" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#fef08a"/>
+                    <stop offset="50%" stop-color="#facc15"/>
+                    <stop offset="100%" stop-color="#d97706"/>
+                  </linearGradient>
+                </defs>
+                <!-- Asas del trofeo -->
+                <path d="M30 28 C14 28, 12 54, 28 58" stroke="#eab308" stroke-width="6" stroke-linecap="round"/>
+                <path d="M90 28 C106 28, 108 54, 92 58" stroke="#eab308" stroke-width="6" stroke-linecap="round"/>
+                <!-- Copa -->
+                <path d="M30 20 H90 L84 58 C81 74, 70 82, 60 82 C50 82, 39 74, 36 58 Z"
+                      fill="url(#goldCupGrad)" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+                <!-- Brillo de copa -->
+                <path d="M40 28 L43 56" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.65"/>
+                <!-- Tallo y base -->
+                <rect x="52" y="82" width="16" height="14" fill="#eab308" stroke="#0f172a" stroke-width="3"/>
+                <path d="M38 96 H82 L86 108 H34 Z" fill="#b45309" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+                <!-- Estrella central -->
+                <polygon points="60,34 64,43 74,44 66,51 68,61 60,56 52,61 54,51 46,44 56,43"
+                         fill="#ffffff" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+              <div class="trophy-score-pill">
+                <strong>${ts.score}</strong>
+                <span>PTS</span>
+              </div>
+            </div>
+
+            <p class="results-desc">${rankDesc}</p>
+            <div class="gameover-breakdown">
+              <span class="breakdown-inline-icon">${TROPHY_ICON_SVG(16)} Total acumulado: <strong>${this.progress.totalPoints} pts</strong></span>
+              <span>🏆 Mejor puntaje: <strong>${this.progress.trivia.bestScore} pts</strong></span>
+            </div>
+            <div class="overlay-actions">
+              <button class="btn-play-game" id="btnTriviaReplay">${REPLAY_ICON_SVG(18)}<span>Jugar otra Trivia</span></button>
+              <button class="btn-secondary-arcade" id="btnTriviaToMenu">← Volver al Menú</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      this.stage.querySelector('#btnTriviaReplay')?.addEventListener('click', () => this.openTriviaGame());
+      this.stage.querySelector('#btnTriviaToMenu')?.addEventListener('click', () => this.showMenu());
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const root = document.getElementById('arcadeRoot');
+    if (root) {
+      window.miloArcade = new MiloArcadeController(root);
+    }
+  });
+})();

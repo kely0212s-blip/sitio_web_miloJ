@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 380" fill="none">
+  <!-- Sombra suave en el suelo -->
+  <ellipse cx="110" cy="364" rx="56" ry="8" fill="#0f172a" opacity="0.14"/>
+
+  <!-- Piernas / Medias blancas -->
+  <rect x="74" y="294" width="14" height="32" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="3.2"/>
+  <rect x="132" y="294" width="14" height="32" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="3.2"/>
+  <path d="M74 306 H88 M132 306 H146" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Zapatillas amarillas estilo Nike Air Max -->
+  <!-- Zapatilla izquierda -->
+  <g>
+    <path d="M90 322 L72 324 C56 328, 38 340, 36 350 C35 356, 44 359, 64 359 L92 358 C97 358, 99 352, 97 340 Z"
+          fill="#fef08a" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M38 352 Q66 357 96 353" stroke="#eab308" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M46 346 Q64 348 80 338" stroke="#ca8a04" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <path d="M62 329 L74 334 M68 325 L79 330" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+    <ellipse cx="78" cy="350" rx="7" ry="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+  </g>
+  <!-- Zapatilla derecha -->
+  <g>
+    <path d="M126 322 L144 324 C162 328, 178 340, 180 350 C181 356, 172 359, 152 359 L124 358 C119 358, 117 352, 119 340 Z"
+          fill="#fef08a" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M120 353 Q150 357 178 352" stroke="#eab308" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M170 346 Q152 348 136 338" stroke="#ca8a04" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <path d="M154 329 L142 334 M148 325 L137 330" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+    <ellipse cx="138" cy="350" rx="7" ry="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+  </g>
+
+  <!-- Shorts de jean patchwork celeste/azul -->
+  <g>
+    <path d="M68 242 L152 242 L162 302 L121 302 L110 278 L99 302 L58 302 Z"
+          fill="#7dd3fc" stroke="#0f172a" stroke-width="3.4" stroke-linejoin="round"/>
+    <!-- Parches de denim de distintos tonos -->
+    <path d="M68 242 L106 242 L104 282 L61 282 Z" fill="#60a5fa" stroke="#0f172a" stroke-width="1.8"/>
+    <rect x="65" y="256" width="24" height="24" rx="2" fill="#3b82f6" stroke="#0f172a" stroke-width="1.8"/>
+    <path d="M124 268 L156 268 L161 301 L122 301 Z" fill="#2563eb" stroke="#0f172a" stroke-width="1.8"/>
+    <path d="M108 242 L148 242 L152 268 L108 268 Z" fill="#93c5fd" stroke="#0f172a" stroke-width="1.8"/>
+    <!-- Costuras deshilachadas abajo -->
+    <path d="M62 302 L62 306 M70 302 L70 306 M78 302 L78 306 M88 302 L88 306 M126 302 L126 306 M136 302 L136 306 M146 302 L146 306 M156 302 L156 306"
+          stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+
+  <!-- Manos -->
+  <g>
+    <!-- Mano izquierda -->
+    <path d="M40 245 C32 252, 31 264, 38 270 C42 273, 47 268, 46 262 C48 269, 53 269, 54 262 C56 267, 61 266, 61 258 L59 245 Z"
+          fill="#fef3c7" stroke="#0f172a" stroke-width="2.8" stroke-linejoin="round"/>
+    <!-- Mano derecha -->
+    <path d="M180 245 C188 252, 189 264, 182 270 C178 273, 173 268, 174 262 C172 269, 167 269, 166 262 C164 267, 159 266, 159 258 L161 245 Z"
+          fill="#fef3c7" stroke="#0f172a" stroke-width="2.8" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Campera amarilla con cierre y letras en mangas -->
+  <g>
+    <!-- Manga izquierda -->
+    <path d="M68 176 C48 188, 36 218, 34 246 L60 250 C63 230, 68 214, 74 202"
+          fill="#fef000" stroke="#0f172a" stroke-width="3.4" stroke-linejoin="round"/>
+    <!-- Manga derecha -->
+    <path d="M152 176 C172 188, 184 218, 186 246 L160 250 C157 230, 152 214, 146 202"
+          fill="#fef000" stroke="#0f172a" stroke-width="3.4" stroke-linejoin="round"/>
+    <!-- Cuerpo campera -->
+    <path d="M68 175 C78 168, 142 168, 152 175 L160 246 C140 252, 80 252, 60 246 Z"
+          fill="#fef000" stroke="#0f172a" stroke-width="3.4" stroke-linejoin="round"/>
+    <!-- Cuello / capucha amarilla -->
+    <path d="M74 176 C84 162, 136 162, 146 176 Q110 186 74 176 Z"
+          fill="#fde047" stroke="#0f172a" stroke-width="3"/>
+    <!-- Cierre central y tiradores -->
+    <path d="M111 178 Q114 212 110 249" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="105" cy="182" r="3" fill="#fef08a" stroke="#0f172a" stroke-width="1.8"/>
+    <circle cx="117" cy="182" r="3" fill="#fef08a" stroke="#0f172a" stroke-width="1.8"/>
+    <!-- Texto estilo manga -->
+    <text x="41" y="236" transform="rotate(-78 41 236)" font-family="sans-serif" font-size="8.5" font-weight="900" fill="#0f172a">SUPR</text>
+    <text x="176" y="210" transform="rotate(82 176 210)" font-family="sans-serif" font-size="8.5" font-weight="900" fill="#0f172a">Supreme</text>
+  </g>
+
+  <!-- Cabeza, orejas y aretes -->
+  <g>
+    <!-- Oreja izquierda + arito plateado -->
+    <path d="M48 112 C37 108, 34 128, 43 138 C48 142, 54 140, 56 134"
+          fill="#fef9e7" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M44 118 Q48 122 44 128" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="45" cy="141" r="4.5" fill="none" stroke="#94a3b8" stroke-width="2.2"/>
+
+    <!-- Oreja derecha + arete smiley amarillo -->
+    <path d="M172 112 C183 108, 186 128, 177 138 C172 142, 166 140, 164 134"
+          fill="#fef9e7" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M176 118 Q172 122 176 128" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="175" cy="143" r="4.2" fill="#facc15" stroke="#0f172a" stroke-width="1.6"/>
+
+    <!-- Cara -->
+    <path d="M52 104 C50 144, 70 172, 110 172 C150 172, 170 144, 168 104 C168 62, 145 40, 110 40 C75 40, 52 62, 52 104 Z"
+          fill="#fef9e7" stroke="#0f172a" stroke-width="3.6" stroke-linejoin="round"/>
+
+    <!-- Pelo negro corte taza con degradado lateral -->
+    <path d="M48 106 C42 64, 68 30, 110 30 C152 30, 178 64, 172 106 L160 98 L156 84
+             Q146 90 138 84 Q128 90 118 84 Q110 90 102 84 Q92 90 82 84 Q74 90 64 84 L60 98 Z"
+          fill="#0f172a" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Brillo sutil del pelo -->
+    <path d="M74 52 Q110 42 146 52" stroke="#334155" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- Cejas gruesas con corte característico en la derecha -->
+    <path d="M70 96 L101 94" stroke="#0f172a" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M119 94 L138 95" stroke="#0f172a" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M145 96 L151 97" stroke="#0f172a" stroke-width="7.5" stroke-linecap="round"/>
+
+    <!-- Ojos grandes expresivos -->
+    <rect x="68" y="104" width="40" height="32" rx="14" fill="#ffffff" stroke="#0f172a" stroke-width="3.4"/>
+    <rect x="112" y="104" width="40" height="32" rx="14" fill="#ffffff" stroke="#0f172a" stroke-width="3.4"/>
+    <rect x="92" y="114" width="13" height="20" rx="6.5" fill="#0f172a"/>
+    <rect x="115" y="114" width="13" height="20" rx="6.5" fill="#0f172a"/>
+
+    <!-- Nariz pequeña y rubor -->
+    <circle cx="110" cy="138" r="3.4" fill="#fef9e7" stroke="#0f172a" stroke-width="2.2"/>
+    <path d="M73 142 L78 140 M81 143 L86 141 M134 141 L139 143 M142 140 L147 142"
+          stroke="#0f172a" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+
+    <!-- Sonrisa blanca -->
+    <path d="M89 147 Q110 151 131 147 C132 158, 122 162, 110 162 C98 162, 88 158, 89 147 Z"
+          fill="#ffffff" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>
