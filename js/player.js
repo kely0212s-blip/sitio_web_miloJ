@@ -66,6 +66,7 @@ class MiloPlayer {
       if (this.usingLocalAudio) {
         this.playing = true;
         this._updatePlayUI(true);
+        this._startTicker();
         if (window.miloMascot) window.miloMascot.setPlaying();
       }
     });
@@ -73,6 +74,7 @@ class MiloPlayer {
       if (this.usingLocalAudio) {
         this.playing = false;
         this._updatePlayUI(false);
+        this._stopTicker();
         if (window.miloMascot) window.miloMascot.setPaused();
       }
     });
@@ -256,9 +258,6 @@ class MiloPlayer {
     // Actualizar todos los elementos de la interfaz
     this._updateAllUI(song);
 
-    // Preparar letras para el visor 3D
-    this._renderKaraoke(song);
-
     // Solo mostrar el reproductor cuando el usuario realmente elige reproducir
     if (autoPlay) {
       this.hasStarted = true;
@@ -310,6 +309,9 @@ class MiloPlayer {
         }
       }
     }
+
+    // Preparar letras para el visor 3D después de configurar audioUrl/usingLocalAudio
+    this._renderKaraoke(song);
 
     // Notificar cambio de pista a app.js
     document.dispatchEvent(new CustomEvent('trackChanged', { detail: { index, song } }));
@@ -545,7 +547,7 @@ class MiloPlayer {
         if (this.time >= this.dur) this._onEnded();
       }
       this._updateProgress();
-    }, 400);
+    }, 120);
   }
 
   _stopTicker() {
@@ -656,7 +658,7 @@ class MiloPlayer {
 
   async _fetchSyncedLyrics(song) {
     try {
-      if (this.usingLocalAudio && (!this.audioEl.duration || isNaN(this.audioEl.duration))) {
+      if (this.usingLocalAudio && (this.audioEl.readyState < 1 || !this.audioEl.duration || isNaN(this.audioEl.duration))) {
         await new Promise(resolve => {
           const done = () => resolve();
           this.audioEl.addEventListener('loadedmetadata', done, { once: true });
