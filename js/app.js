@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const introScreen    = document.getElementById('introScreen');
   const appWrapper     = document.getElementById('appWrapper');
   const btnEnter       = document.getElementById('btnEnterSite');
-  const btnExplore     = document.getElementById('btnExploreQuick');
+  const btnScrollHint  = document.getElementById('btnScrollHintEnter');
   const introStars     = document.getElementById('introStars');
   const introParticles = document.getElementById('introParticles');
 
@@ -56,8 +56,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function isIntroActive() {
+    return !!introScreen &&
+      introScreen.style.display !== 'none' &&
+      !introScreen.classList.contains('hiding');
+  }
+
   function enterSite() {
-    if (!introScreen || !appWrapper) return;
+    if (!introScreen || !appWrapper || !isIntroActive()) return;
     sessionStorage.setItem('milojIntroDone', '1');
     introScreen.classList.add('hiding');
     setTimeout(() => {
@@ -68,7 +74,51 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   btnEnter?.addEventListener('click', enterSite);
-  btnExplore?.addEventListener('click', enterSite);
+  btnScrollHint?.addEventListener('click', enterSite);
+
+  let wheelAccum = 0;
+  let wheelResetTimer = null;
+  introScreen?.addEventListener('wheel', e => {
+    if (!isIntroActive()) return;
+    if (e.deltaY > 0) {
+      wheelAccum += e.deltaY;
+      clearTimeout(wheelResetTimer);
+      wheelResetTimer = setTimeout(() => { wheelAccum = 0; }, 240);
+      if (wheelAccum >= 24) {
+        wheelAccum = 0;
+        enterSite();
+      }
+    }
+  }, { passive: true });
+
+  let touchStartY = null;
+  introScreen?.addEventListener('touchstart', e => {
+    if (!isIntroActive() || e.touches.length !== 1) {
+      touchStartY = null;
+      return;
+    }
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  introScreen?.addEventListener('touchmove', e => {
+    if (!isIntroActive() || touchStartY === null || e.touches.length !== 1) return;
+    if (touchStartY - e.touches[0].clientY > 36) {
+      touchStartY = null;
+      enterSite();
+    }
+  }, { passive: true });
+
+  introScreen?.addEventListener('touchend', () => {
+    touchStartY = null;
+  }, { passive: true });
+
+  window.addEventListener('keydown', e => {
+    if (!isIntroActive()) return;
+    if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+      e.preventDefault();
+      enterSite();
+    }
+  });
 
   function backToIntro(e) {
     if (e) e.preventDefault();
