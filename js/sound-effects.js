@@ -209,8 +209,8 @@ class SoundEffectsEngine {
     } catch (e) {}
   }
 
-  // SFX Arcade: Golpe/nota musical breve y suave al atrapar en la línea de acierto
-  playRhythmHit(laneIdx = 2, isVinyl = false, isPerfect = false) {
+  // SFX Arcade: Nota musical breve y agradable al atrapar en la línea de acierto
+  playRhythmHit(laneIdx = 2, isVinyl = false, isPerfect = false, seqIdx = 0) {
     if (this.muted) return;
     this.ensureContext();
     if (!this.audioCtx) return;
@@ -218,47 +218,61 @@ class SoundEffectsEngine {
     try {
       const ctx = this.audioCtx;
       const t = ctx.currentTime;
-      const scale = [329.63, 392.0, 440.0, 523.25, 587.33]; // E4, G4, A4, C5, D5
-      const safeLane = Math.max(0, Math.min(scale.length - 1, Number(laneIdx) || 0));
-      const baseFreq = scale[safeLane] * (isVinyl ? 1.5 : 1);
+      // Escala pentatónica pura consonante (E4, G4, A4, C5, D5, E5, G5, A5)
+      const scale = [329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
+      const safeLane = Math.max(0, Math.min(4, Number(laneIdx) || 0));
+      // Combina el carril (grave->agudo) con una ligera variación según el orden de la secuencia
+      const seqCycle = [0, 1, 2, 1];
+      const seqOffset = seqCycle[Math.abs(Math.floor(Number(seqIdx) || 0)) % seqCycle.length];
+      const noteIndex = Math.max(0, Math.min(scale.length - 1, safeLane + seqOffset));
+      const baseFreq = scale[noteIndex];
 
-      // Micro-golpe táctil suave (kick/tap corto que no choca con la canción)
-      const tapOsc = ctx.createOscillator();
-      const tapGain = ctx.createGain();
-      tapOsc.type = 'sine';
-      tapOsc.frequency.setValueAtTime(175, t);
-      tapOsc.frequency.exponentialRampToValueAtTime(72, t + 0.038);
-      tapGain.gain.setValueAtTime(isPerfect ? 0.065 : 0.048, t);
-      tapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
-      tapOsc.connect(tapGain);
-      tapGain.connect(ctx.destination);
-      tapOsc.start(t);
-      tapOsc.stop(t + 0.045);
+      const playMusicalTone = (freq, startOffset, peakGain, decaySec) => {
+        const startTime = t + startOffset;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(isPerfect ? 2800 : 2200, startTime);
+        filter.frequency.exponentialRampToValueAtTime(950, startTime + decaySec);
 
-      // Nota melódica breve estilo piano/kalimba
-      const noteOsc = ctx.createOscillator();
-      const noteGain = ctx.createGain();
-      noteOsc.type = isPerfect ? 'triangle' : 'sine';
-      noteOsc.frequency.setValueAtTime(baseFreq, t);
-      noteGain.gain.setValueAtTime(0.001, t);
-      noteGain.gain.linearRampToValueAtTime(isPerfect ? 0.095 : 0.075, t + 0.006);
-      noteGain.gain.exponentialRampToValueAtTime(0.001, t + (isVinyl ? 0.16 : 0.12));
-      noteOsc.connect(noteGain);
-      noteGain.connect(ctx.destination);
-      noteOsc.start(t);
-      noteOsc.stop(t + (isVinyl ? 0.17 : 0.13));
+        const bodyOsc = ctx.createOscillator();
+        const overtoneOsc = ctx.createOscillator();
+        const bodyGain = ctx.createGain();
+        const overtoneGain = ctx.createGain();
+        const masterGain = ctx.createGain();
 
+        bodyOsc.type = isPerfect ? 'triangle' : 'sine';
+        bodyOsc.frequency.setValueAtTime(freq, startTime);
+
+        overtoneOsc.type = 'sine';
+        overtoneOsc.frequency.setValueAtTime(freq * 2, startTime);
+
+        bodyGain.gain.setValueAtTime(1.0, startTime);
+        overtoneGain.gain.setValueAtTime(isPerfect ? 0.28 : 0.18, startTime);
+
+        masterGain.gain.setValueAtTime(0.0001, startTime);
+        masterGain.gain.linearRampToValueAtTime(peakGain, startTime + 0.006);
+        masterGain.gain.exponentialRampToValueAtTime(0.0008, startTime + decaySec);
+
+        bodyOsc.connect(bodyGain);
+        overtoneOsc.connect(overtoneGain);
+        bodyGain.connect(filter);
+        overtoneGain.connect(filter);
+        filter.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        bodyOsc.start(startTime);
+        overtoneOsc.start(startTime);
+        bodyOsc.stop(startTime + decaySec + 0.015);
+        overtoneOsc.stop(startTime + decaySec + 0.015);
+      };
+
+      const mainPeak = isPerfect ? 0.15 : 0.12;
+      const mainDecay = isVinyl ? 0.24 : 0.17;
+      playMusicalTone(baseFreq, 0, mainPeak, mainDecay);
+
+      // Si es vinilo dorado bueno, añade una quinta armónica breve tipo piano/campana
       if (isVinyl) {
-        const chimeOsc = ctx.createOscillator();
-        const chimeGain = ctx.createGain();
-        chimeOsc.type = 'sine';
-        chimeOsc.frequency.setValueAtTime(baseFreq * 1.5, t + 0.02);
-        chimeGain.gain.setValueAtTime(0.045, t + 0.02);
-        chimeGain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
-        chimeOsc.connect(chimeGain);
-        chimeGain.connect(ctx.destination);
-        chimeOsc.start(t + 0.02);
-        chimeOsc.stop(t + 0.18);
+        playMusicalTone(baseFreq * 1.5, 0.032, 0.09, 0.24);
       }
     } catch (e) {}
   }

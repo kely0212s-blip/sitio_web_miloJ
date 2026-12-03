@@ -142,31 +142,37 @@
 
   const RHYTHM_LANES = [68, 154, 240, 326, 412];
   const RHYTHM_HIT_Y = 410;
+  // Patrones rítmicos de 16 pasos por compás 4/4 (semicorcheas): combinan golpes seguidos y pausas reales
   const RHYTHM_BAR_PATTERNS = {
     soft: [
-      [1, 0, 1, 0, 1, 0, 1, 0], // Pulso 4/4 base
-      [1, 0, 0, 1, 1, 0, 1, 0], // Síncopa balada (1, 2&, 3, 4)
-      [1, 0, 1, 0, 0, 1, 1, 0]  // Pregunta y respuesta
+      [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], // Frase espaciada + pausa larga
+      [1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0], // Dos golpes, silencio, respuesta sincopada
+      [1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]  // Negra, doble golpe rápido, silencio, pickup
     ],
     groove: [
-      [1, 0, 1, 1, 1, 0, 1, 0], // Rebote urbano / trap
-      [1, 0, 0, 1, 0, 0, 1, 0], // Tresillo rítmico (3-3-2)
-      [1, 1, 0, 1, 1, 0, 1, 0], // Doble golpe + pulso
-      [1, 0, 1, 0, 1, 1, 0, 1]  // Cierre sincopado de compás
+      [1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0], // Motivo de 3 golpes + pausa + respuesta de 2
+      [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0], // Clave 3-3-2 + doble toque + descanso
+      [1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0], // Doble golpe, pulso, silencio de 1 tiempo, cierre
+      [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]  // Pregunta de 3 notas, pausa, ráfaga de 3
     ],
     high: [
-      [1, 1, 1, 0, 1, 1, 1, 0], // Corrida rítmica con respiro
-      [1, 0, 1, 1, 1, 1, 1, 0], // Estribillo enérgico
-      [1, 1, 0, 1, 1, 1, 1, 0], // Acento doble + escalada
-      [1, 1, 1, 1, 1, 0, 1, 1]  // Clímax de compás
+      [1, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0], // Corrida de 4 golpes + respiro + cierre de 3
+      [1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0], // Ráfaga triple, pausa corta, remate + pausa
+      [1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0], // Pulsos + corrida rápida + silencio corto
+      [1, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0]  // Riff sincopado, respiro de 1 tiempo, remate triple
+    ],
+    cadence: [
+      [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // Cierre de frase con respiración amplia
+      [1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // Doble golpe + reposo de fin de frase
+      [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]  // Síncopa final + descanso de compás
     ]
   };
   const RHYTHM_LANE_MOTIFS = [
-    [1, 1, 1, 1, -1, -1, -1, -1],   // Escala ascendente / descendente
-    [1, 1, -1, 1, -1, -1, 1, -1],   // Ola melódica
-    [1, -1, 1, 1, -1, 1, -1, -1],   // Arpegio piano
-    [0, 1, 0, 1, -1, 0, -1, 1],     // Eco rítmico con acentos
-    [2, -1, 2, -1, -2, 1, -2, 1]    // Saltos musicales (limitados por alcance)
+    [1, 1, 1, 0, -1, -1, 1, 0],     // Escalera ascendente con repetición y vuelta
+    [1, 0, 1, -1, -1, 0, 1, -1],    // Nota repetida + ola melódica
+    [1, -1, 1, 1, -1, 0, -1, -1],   // Arpegio de piano con acento repetido
+    [0, 1, 0, 1, -1, 0, -1, 1],     // Eco rítmico
+    [2, -1, 1, 0, -2, 1, 0, -1]     // Saltos musicales tras pausas + pasos cortos
   ];
 
   class MiloArcadeController {
@@ -1159,6 +1165,7 @@
       this._syncPauseButtons(true, false);
 
       this._startGameMusic();
+      if (song && window.soundFX?.ensureContext) window.soundFX.ensureContext();
       if (window.soundFX?.playPop) window.soundFX.playPop(700);
       this._stopCatchLoop();
       const tick = ts => {
@@ -1380,86 +1387,102 @@
 
     _spawnRhythmStep(st, snapshot) {
       const beatPeriod = 60 / snapshot.bpm;
-      const subBeatPeriod = beatPeriod / 2;
-      const subBeatIdx = Math.floor(st.rhythmClock / subBeatPeriod);
-      if (subBeatIdx <= st.lastSubBeat) return;
+      const stepPeriod = beatPeriod / 4; // Rejilla de semicorcheas (16 pasos por compás 4/4)
+      const targetStep = Math.floor(st.rhythmClock / stepPeriod);
+      if (targetStep <= st.lastSubBeat) return;
 
-      st.lastSubBeat = subBeatIdx;
-      const isDownBeat = subBeatIdx % 2 === 0;
-      if (isDownBeat) {
-        st.beatPulse = 1;
+      if (targetStep - st.lastSubBeat > 4) {
+        st.lastSubBeat = targetStep - 1;
       }
 
-      const barIdx = Math.floor(subBeatIdx / 8);
-      const stepInBar = ((subBeatIdx % 8) + 8) % 8;
-
-      // Al iniciar cada compás 4/4, elegir patrón rítmico y motivo melódico acorde a la energía
-      if (barIdx !== st.currentBarIdx) {
-        st.currentBarIdx = barIdx;
-        const pool = snapshot.energy >= 0.66
-          ? RHYTHM_BAR_PATTERNS.high
-          : snapshot.energy >= 0.42
-            ? RHYTHM_BAR_PATTERNS.groove
-            : RHYTHM_BAR_PATTERNS.soft;
-        st.currentBarPattern = pool[(barIdx + Math.floor(snapshot.energy * 3)) % pool.length];
-        st.currentBarMotif = RHYTHM_LANE_MOTIFS[barIdx % RHYTHM_LANE_MOTIFS.length];
-        st.currentBarVy = Math.min(345, Math.max(215, 215 + (snapshot.bpm - 80) * 1.5 + snapshot.energy * 65));
-        st.barStepCounter = 0;
-        if (barIdx % 3 === 2) {
-          st.rhythmPatternDir = -st.rhythmPatternDir;
-        }
-      }
-
-      const timeSinceLast = st.lastRhythmSpawnTime < 0 ? 999 : (st.rhythmClock - st.lastRhythmSpawnTime);
-      const patternHit = st.currentBarPattern[stepInBar] === 1;
-      const peakAccent = !patternHit && snapshot.onset >= 0.68 && timeSinceLast >= Math.max(0.22, subBeatPeriod * 0.9);
-      if (!patternHit && !peakAccent) return;
-
-      const vy = st.currentBarVy || 245;
-      const fallTime = (RHYTHM_HIT_Y + 36) / vy;
       const progressInfo = this._getCatchSongProgress(st);
-      if (progressInfo.duration - progressInfo.current <= Math.max(1.45, fallTime + 0.45)) {
-        return;
+
+      for (let subBeatIdx = st.lastSubBeat + 1; subBeatIdx <= targetStep; subBeatIdx++) {
+        st.lastSubBeat = subBeatIdx;
+        const isBeat = subBeatIdx % 4 === 0;
+        const isEighth = subBeatIdx % 2 === 0;
+        if (isBeat) {
+          st.beatPulse = 1;
+        }
+
+        const barIdx = Math.floor(subBeatIdx / 16);
+        const stepInBar = ((subBeatIdx % 16) + 16) % 16;
+
+        // Al iniciar cada compás 4/4, elegir patrón rítmico con frases, golpes seguidos y pausas reales
+        if (barIdx !== st.currentBarIdx) {
+          st.currentBarIdx = barIdx;
+          const isPhraseCadence = barIdx > 0 && barIdx % 4 === 3 && snapshot.energy < 0.85;
+          const pool = isPhraseCadence
+            ? RHYTHM_BAR_PATTERNS.cadence
+            : snapshot.energy >= 0.66
+              ? RHYTHM_BAR_PATTERNS.high
+              : snapshot.energy >= 0.42
+                ? RHYTHM_BAR_PATTERNS.groove
+                : RHYTHM_BAR_PATTERNS.soft;
+          st.currentBarPattern = pool[(barIdx + Math.floor(snapshot.energy * 5)) % pool.length];
+          st.currentBarMotif = RHYTHM_LANE_MOTIFS[barIdx % RHYTHM_LANE_MOTIFS.length];
+          st.currentBarVy = Math.min(345, Math.max(215, 215 + (snapshot.bpm - 80) * 1.5 + snapshot.energy * 65));
+          st.barStepCounter = 0;
+          if (barIdx % 2 === 1) {
+            st.rhythmPatternDir = -st.rhythmPatternDir;
+          }
+        }
+
+        // Respetar estrictamente los silencios (0) del patrón para sentir pausas musicales
+        if (st.currentBarPattern[stepInBar] !== 1) continue;
+
+        const stepTime = subBeatIdx * stepPeriod;
+        const timeSinceLast = st.lastRhythmSpawnTime < 0 ? 999 : (stepTime - st.lastRhythmSpawnTime);
+        if (timeSinceLast < 0.155) continue;
+
+        const vy = st.currentBarVy || 245;
+        const fallTime = (RHYTHM_HIT_Y + 36) / vy;
+        if (progressInfo.duration - progressInfo.current <= Math.max(1.45, fallTime + 0.45)) {
+          continue;
+        }
+
+        st.lastRhythmSpawnTime = stepTime;
+
+        // Avanzar en el motivo melódico respetando alcance físico (en golpes rápidos repite o cambia a carril contiguo)
+        const rawStep = st.currentBarMotif[st.barStepCounter % st.currentBarMotif.length] * (st.rhythmPatternDir || 1);
+        st.barStepCounter += 1;
+
+        const safeMoveTime = Math.max(0, timeSinceLast - 0.045);
+        const maxReachLanes = Math.max(0, Math.min(2, Math.floor((450 * Math.min(safeMoveTime, 0.9)) / 86)));
+        const step = maxReachLanes === 0 ? 0 : Math.max(-maxReachLanes, Math.min(maxReachLanes, rawStep));
+        let laneIdx = st.lastNoteLane + step;
+
+        if (laneIdx >= RHYTHM_LANES.length) {
+          st.rhythmPatternDir = -1;
+          laneIdx = Math.max(0, st.lastNoteLane - Math.min(1, maxReachLanes));
+        } else if (laneIdx < 0) {
+          st.rhythmPatternDir = 1;
+          laneIdx = Math.min(RHYTHM_LANES.length - 1, st.lastNoteLane + Math.min(1, maxReachLanes));
+        }
+
+        const isGoldenBeat = (barIdx > 0 && barIdx % 2 === 0 && stepInBar === 0) ||
+          (snapshot.onset > 0.65 && st.rhythmNotesSpawned % 7 === 6);
+        const mainType = isGoldenBeat ? 'vinyl' : 'note';
+        const seqIdx = st.rhythmNotesSpawned;
+        const yOffset = Math.max(0, st.rhythmClock - stepTime) * vy;
+
+        st.lastNoteLane = laneIdx;
+        st.rhythmNotesSpawned += 1;
+
+        st.items.push({
+          type: mainType,
+          laneIdx,
+          seqIdx,
+          x: RHYTHM_LANES[laneIdx],
+          y: -36 + yOffset,
+          vy,
+          vx: 0,
+          radius: mainType === 'vinyl' ? 28 : 26,
+          rot: 0,
+          rotSpeed: mainType === 'vinyl' ? 2.2 : 0,
+          doubleBeam: !isEighth || snapshot.energy > 0.62
+        });
       }
-
-      st.lastRhythmSpawnTime = st.rhythmClock;
-
-      // Avanzar en el motivo melódico del compás respetando alcance físico entre notas
-      const rawStep = st.currentBarMotif[st.barStepCounter % st.currentBarMotif.length] * (st.rhythmPatternDir || 1);
-      st.barStepCounter += 1;
-
-      const maxReachLanes = Math.max(1, Math.min(2, Math.floor((450 * Math.min(timeSinceLast, 0.9) * 0.72) / 86)));
-      let step = Math.max(-maxReachLanes, Math.min(maxReachLanes, rawStep));
-      let laneIdx = st.lastNoteLane + step;
-
-      if (laneIdx >= RHYTHM_LANES.length) {
-        st.rhythmPatternDir = -1;
-        laneIdx = Math.max(0, st.lastNoteLane - Math.min(1, maxReachLanes));
-      } else if (laneIdx < 0) {
-        st.rhythmPatternDir = 1;
-        laneIdx = Math.min(RHYTHM_LANES.length - 1, st.lastNoteLane + Math.min(1, maxReachLanes));
-      }
-
-      const isGoldenBeat = (barIdx > 0 && barIdx % 2 === 0 && stepInBar === 0) ||
-        (snapshot.onset > 0.65 && st.rhythmNotesSpawned % 7 === 6);
-      const mainType = isGoldenBeat ? 'vinyl' : 'note';
-      const itemVy = vy;
-
-      st.lastNoteLane = laneIdx;
-      st.rhythmNotesSpawned += 1;
-
-      st.items.push({
-        type: mainType,
-        laneIdx,
-        x: RHYTHM_LANES[laneIdx],
-        y: -36,
-        vy: itemVy,
-        vx: 0,
-        radius: mainType === 'vinyl' ? 28 : 26,
-        rot: 0,
-        rotSpeed: mainType === 'vinyl' ? 2.2 : 0,
-        doubleBeam: !isDownBeat || snapshot.energy > 0.62
-      });
     }
 
     _emitCatchParticles(x, y, color, count = 10) {
@@ -1518,7 +1541,12 @@
 
         if (audioPlaying) {
           st.elapsed = audio.currentTime;
-          st.rhythmClock = Math.max(st.rhythmClock + dt, audio.currentTime);
+          const drift = audio.currentTime - st.rhythmClock;
+          if (Math.abs(drift) > 0.22) {
+            st.rhythmClock = audio.currentTime;
+          } else {
+            st.rhythmClock += dt + drift * Math.min(1, dt * 6);
+          }
           if (Number.isFinite(audio.duration) && audio.duration > 0) {
             st.songDuration = audio.duration;
           }
@@ -1633,7 +1661,7 @@
                 isPerfect ? '#fef08a' : '#fde047'
               );
               if (window.soundFX?.playRhythmHit) {
-                window.soundFX.playRhythmHit(laneIdx, true, isPerfect);
+                window.soundFX.playRhythmHit(laneIdx, true, isPerfect, item.seqIdx ?? 0);
               } else if (window.soundFX?.playCatchVinyl) {
                 window.soundFX.playCatchVinyl();
               }
@@ -1652,7 +1680,7 @@
                 isPerfect ? '#bae6fd' : '#7dd3fc'
               );
               if (window.soundFX?.playRhythmHit) {
-                window.soundFX.playRhythmHit(laneIdx, false, isPerfect);
+                window.soundFX.playRhythmHit(laneIdx, false, isPerfect, item.seqIdx ?? 0);
               } else if (window.soundFX?.playCatchNote) {
                 window.soundFX.playCatchNote();
               }
