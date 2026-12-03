@@ -142,6 +142,32 @@
 
   const RHYTHM_LANES = [68, 154, 240, 326, 412];
   const RHYTHM_HIT_Y = 410;
+  const RHYTHM_BAR_PATTERNS = {
+    soft: [
+      [1, 0, 1, 0, 1, 0, 1, 0], // Pulso 4/4 base
+      [1, 0, 0, 1, 1, 0, 1, 0], // Síncopa balada (1, 2&, 3, 4)
+      [1, 0, 1, 0, 0, 1, 1, 0]  // Pregunta y respuesta
+    ],
+    groove: [
+      [1, 0, 1, 1, 1, 0, 1, 0], // Rebote urbano / trap
+      [1, 0, 0, 1, 0, 0, 1, 0], // Tresillo rítmico (3-3-2)
+      [1, 1, 0, 1, 1, 0, 1, 0], // Doble golpe + pulso
+      [1, 0, 1, 0, 1, 1, 0, 1]  // Cierre sincopado de compás
+    ],
+    high: [
+      [1, 1, 1, 0, 1, 1, 1, 0], // Corrida rítmica con respiro
+      [1, 0, 1, 1, 1, 1, 1, 0], // Estribillo enérgico
+      [1, 1, 0, 1, 1, 1, 1, 0], // Acento doble + escalada
+      [1, 1, 1, 1, 1, 0, 1, 1]  // Clímax de compás
+    ]
+  };
+  const RHYTHM_LANE_MOTIFS = [
+    [1, 1, 1, 1, -1, -1, -1, -1],   // Escala ascendente / descendente
+    [1, 1, -1, 1, -1, -1, 1, -1],   // Ola melódica
+    [1, -1, 1, 1, -1, 1, -1, -1],   // Arpegio piano
+    [0, 1, 0, 1, -1, 0, -1, 1],     // Eco rítmico con acentos
+    [2, -1, 2, -1, -2, 1, -2, 1]    // Saltos musicales (limitados por alcance)
+  ];
 
   class MiloArcadeController {
     constructor(rootEl) {
@@ -845,6 +871,16 @@
 
           <div class="catch-canvas-wrap">
             <canvas id="catchGameCanvas" width="480" height="560"></canvas>
+            <button
+              type="button"
+              class="btn-catch-corner-pause"
+              id="btnCatchCornerPause"
+              title="Pausar partida (Espacio)"
+              aria-label="Pausar partida"
+              style="display:none;"
+            >
+              <span>⏸</span><span>Pausa</span>
+            </button>
 
             <div class="catch-overlay active" id="catchOverlay">
               <div class="catch-overlay-card" id="catchOverlayCard">
@@ -904,6 +940,11 @@
         rhythmPatternDir: 1,
         rhythmNotesSpawned: 0,
         lastRhythmSpawnTime: -1,
+        currentBarIdx: -1,
+        currentBarPattern: RHYTHM_BAR_PATTERNS.soft[0],
+        currentBarMotif: RHYTHM_LANE_MOTIFS[0],
+        currentBarVy: 245,
+        barStepCounter: 0,
         beatPulse: 0,
         laneFlashes: [0, 0, 0, 0, 0],
         laneFlashColors: ['#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8'],
@@ -969,6 +1010,16 @@
       this.stage.querySelector('[data-sfx-toggle]')?.addEventListener('click', () => this._toggleSfxMute());
 
       this.stage.querySelector('#btnCatchPause')?.addEventListener('click', () => this._toggleCatchPause());
+      const cornerPauseBtn = this.stage.querySelector('#btnCatchCornerPause');
+      if (cornerPauseBtn) {
+        const stopCanvasLeak = e => e.stopPropagation();
+        cornerPauseBtn.addEventListener('touchstart', stopCanvasLeak, { passive: true });
+        cornerPauseBtn.addEventListener('pointerdown', stopCanvasLeak);
+        cornerPauseBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          this._toggleCatchPause();
+        });
+      }
 
       this.stage.querySelector('#btnCatchLaunch')?.addEventListener('click', () => this._startCatchMatch());
 
@@ -1066,6 +1117,11 @@
       st.rhythmPatternDir = Math.random() < 0.5 ? 1 : -1;
       st.rhythmNotesSpawned = 0;
       st.lastRhythmSpawnTime = -1;
+      st.currentBarIdx = -1;
+      st.currentBarPattern = RHYTHM_BAR_PATTERNS.soft[0];
+      st.currentBarMotif = RHYTHM_LANE_MOTIFS[0];
+      st.currentBarVy = 245;
+      st.barStepCounter = 0;
       st.beatPulse = 0;
       st.laneFlashes = [0, 0, 0, 0, 0];
       st.laneFlashColors = ['#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8'];
@@ -1100,12 +1156,7 @@
       st.lastDisplayedSec = -1;
       st.lastDisplayedPct = -1;
       this._updateCatchHUD();
-      const pauseBtn = this.stage.querySelector('#btnCatchPause');
-      if (pauseBtn) {
-        pauseBtn.style.display = 'inline-flex';
-        pauseBtn.textContent = '⏸ Pausar';
-        pauseBtn.classList.remove('is-paused');
-      }
+      this._syncPauseButtons(true, false);
 
       this._startGameMusic();
       if (window.soundFX?.playPop) window.soundFX.playPop(700);
@@ -1130,6 +1181,19 @@
       }
     }
 
+    _syncPauseButtons(visible, isPaused) {
+      const topBtn = this.stage.querySelector('#btnCatchPause');
+      if (topBtn) {
+        topBtn.style.display = visible ? 'inline-flex' : 'none';
+        topBtn.textContent = isPaused ? '▶ Reanudar' : '⏸ Pausar';
+        topBtn.classList.toggle('is-paused', !!isPaused);
+      }
+      const cornerBtn = this.stage.querySelector('#btnCatchCornerPause');
+      if (cornerBtn) {
+        cornerBtn.style.display = (visible && !isPaused) ? 'inline-flex' : 'none';
+      }
+    }
+
     _toggleCatchPause() {
       const st = this.catchState;
       if (!st || !st.running) return;
@@ -1143,11 +1207,7 @@
       st.paused = true;
       this._pauseGameMusic();
       this._setTouchPadVisible(false);
-      const pauseBtn = this.stage.querySelector('#btnCatchPause');
-      if (pauseBtn) {
-        pauseBtn.textContent = '▶ Reanudar';
-        pauseBtn.classList.add('is-paused');
-      }
+      this._syncPauseButtons(true, true);
       st.overlayCard.innerHTML = `
         <h3>Juego en pausa</h3>
         <p class="catch-controls-hint">Notas, obstáculos, temporizador y música del juego en pausa.<br />Tu reproductor principal sigue sonando sin interrupciones.</p>
@@ -1170,11 +1230,7 @@
       st.overlay.classList.remove('active');
       this._setTouchPadVisible(true);
       this._resumeGameMusic();
-      const pauseBtn = this.stage.querySelector('#btnCatchPause');
-      if (pauseBtn) {
-        pauseBtn.textContent = '⏸ Pausar';
-        pauseBtn.classList.remove('is-paused');
-      }
+      this._syncPauseButtons(true, false);
       if (window.soundFX?.playPop) window.soundFX.playPop(620);
     }
 
@@ -1334,15 +1390,32 @@
         st.beatPulse = 1;
       }
 
-      // Únicamente notas musicales y discos buenos siguen el ritmo/compás
+      const barIdx = Math.floor(subBeatIdx / 8);
+      const stepInBar = ((subBeatIdx % 8) + 8) % 8;
+
+      // Al iniciar cada compás 4/4, elegir patrón rítmico y motivo melódico acorde a la energía
+      if (barIdx !== st.currentBarIdx) {
+        st.currentBarIdx = barIdx;
+        const pool = snapshot.energy >= 0.66
+          ? RHYTHM_BAR_PATTERNS.high
+          : snapshot.energy >= 0.42
+            ? RHYTHM_BAR_PATTERNS.groove
+            : RHYTHM_BAR_PATTERNS.soft;
+        st.currentBarPattern = pool[(barIdx + Math.floor(snapshot.energy * 3)) % pool.length];
+        st.currentBarMotif = RHYTHM_LANE_MOTIFS[barIdx % RHYTHM_LANE_MOTIFS.length];
+        st.currentBarVy = Math.min(345, Math.max(215, 215 + (snapshot.bpm - 80) * 1.5 + snapshot.energy * 65));
+        st.barStepCounter = 0;
+        if (barIdx % 3 === 2) {
+          st.rhythmPatternDir = -st.rhythmPatternDir;
+        }
+      }
+
       const timeSinceLast = st.lastRhythmSpawnTime < 0 ? 999 : (st.rhythmClock - st.lastRhythmSpawnTime);
-      const allowHalfBeat = (snapshot.energy >= 0.54 || snapshot.onset >= 0.42) &&
-        (timeSinceLast >= 0.24) &&
-        (Math.random() < 0.38 + snapshot.energy * 0.42);
+      const patternHit = st.currentBarPattern[stepInBar] === 1;
+      const peakAccent = !patternHit && snapshot.onset >= 0.68 && timeSinceLast >= Math.max(0.22, subBeatPeriod * 0.9);
+      if (!patternHit && !peakAccent) return;
 
-      if (!isDownBeat && !allowHalfBeat) return;
-
-      const vy = Math.min(365, Math.max(205, 205 + (snapshot.bpm - 80) * 1.65 + snapshot.energy * 75));
+      const vy = st.currentBarVy || 245;
       const fallTime = (RHYTHM_HIT_Y + 36) / vy;
       const progressInfo = this._getCatchSongProgress(st);
       if (progressInfo.duration - progressInfo.current <= Math.max(1.45, fallTime + 0.45)) {
@@ -1351,28 +1424,26 @@
 
       st.lastRhythmSpawnTime = st.rhythmClock;
 
-      // Secuencia ordenada por carriles/columnas al ritmo de la canción (sin trampas)
-      let step = st.rhythmPatternDir || 1;
-      if (isDownBeat && timeSinceLast >= 0.38 && Math.random() < 0.22) {
-        step *= 2;
-      } else if (Math.random() < 0.18) {
-        st.rhythmPatternDir = -st.rhythmPatternDir;
-        step = st.rhythmPatternDir;
-      }
+      // Avanzar en el motivo melódico del compás respetando alcance físico entre notas
+      const rawStep = st.currentBarMotif[st.barStepCounter % st.currentBarMotif.length] * (st.rhythmPatternDir || 1);
+      st.barStepCounter += 1;
 
+      const maxReachLanes = Math.max(1, Math.min(2, Math.floor((450 * Math.min(timeSinceLast, 0.9) * 0.72) / 86)));
+      let step = Math.max(-maxReachLanes, Math.min(maxReachLanes, rawStep));
       let laneIdx = st.lastNoteLane + step;
+
       if (laneIdx >= RHYTHM_LANES.length) {
         st.rhythmPatternDir = -1;
-        laneIdx = Math.max(0, RHYTHM_LANES.length - 2);
+        laneIdx = Math.max(0, st.lastNoteLane - Math.min(1, maxReachLanes));
       } else if (laneIdx < 0) {
         st.rhythmPatternDir = 1;
-        laneIdx = Math.min(RHYTHM_LANES.length - 1, 1);
+        laneIdx = Math.min(RHYTHM_LANES.length - 1, st.lastNoteLane + Math.min(1, maxReachLanes));
       }
 
-      const isGoldenBeat = (subBeatIdx > 0 && subBeatIdx % 16 === 0) ||
-        (snapshot.onset > 0.62 && st.rhythmNotesSpawned % 6 === 5);
+      const isGoldenBeat = (barIdx > 0 && barIdx % 2 === 0 && stepInBar === 0) ||
+        (snapshot.onset > 0.65 && st.rhythmNotesSpawned % 7 === 6);
       const mainType = isGoldenBeat ? 'vinyl' : 'note';
-      const itemVy = mainType === 'vinyl' ? vy * 1.04 : vy;
+      const itemVy = vy;
 
       st.lastNoteLane = laneIdx;
       st.rhythmNotesSpawned += 1;
@@ -1387,7 +1458,7 @@
         radius: mainType === 'vinyl' ? 28 : 26,
         rot: 0,
         rotSpeed: mainType === 'vinyl' ? 2.2 : 0,
-        doubleBeam: !isDownBeat || snapshot.energy > 0.65
+        doubleBeam: !isDownBeat || snapshot.energy > 0.62
       });
     }
 
@@ -1561,7 +1632,11 @@
                 isPerfect ? `¡Perfecto! +${pts} 💿` : `¡Bien! +${pts} 💿`,
                 isPerfect ? '#fef08a' : '#fde047'
               );
-              if (window.soundFX?.playCatchVinyl) window.soundFX.playCatchVinyl();
+              if (window.soundFX?.playRhythmHit) {
+                window.soundFX.playRhythmHit(laneIdx, true, isPerfect);
+              } else if (window.soundFX?.playCatchVinyl) {
+                window.soundFX.playCatchVinyl();
+              }
             } else {
               const pts = isPerfect ? 15 : 10;
               st.score += pts;
@@ -1576,7 +1651,11 @@
                 isPerfect ? `¡Perfecto! +${pts} ♪` : `¡Bien! +${pts} ♪`,
                 isPerfect ? '#bae6fd' : '#7dd3fc'
               );
-              if (window.soundFX?.playCatchNote) window.soundFX.playCatchNote();
+              if (window.soundFX?.playRhythmHit) {
+                window.soundFX.playRhythmHit(laneIdx, false, isPerfect);
+              } else if (window.soundFX?.playCatchNote) {
+                window.soundFX.playCatchNote();
+              }
             }
 
             st.items.splice(i, 1);
@@ -1733,11 +1812,7 @@
       this._stopCatchLoop();
       this._stopGameMusic();
       this._setTouchPadVisible(false);
-      const pauseBtn = this.stage.querySelector('#btnCatchPause');
-      if (pauseBtn) {
-        pauseBtn.style.display = 'none';
-        pauseBtn.classList.remove('is-paused');
-      }
+      this._syncPauseButtons(false, false);
 
       if (isVictory) {
         if (window.soundFX?.playChime) window.soundFX.playChime();
@@ -1941,18 +2016,20 @@
           ctx.restore();
         }
 
-        // Barra superior de progreso de la canción
+        // Barra superior de progreso de la canción (deja espacio al botón de pausa en la esquina)
         const progressInfo = this._getCatchSongProgress(st);
         const progress = progressInfo.ratio;
         const progressPct = Math.round(progressInfo.pct);
+        const barRightPad = (st.running && !st.paused) ? 94 : 14;
+        const barW = Math.max(160, W - 14 - barRightPad);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
-        ctx.fillRect(14, 10, W - 28, 24);
+        ctx.fillRect(14, 10, barW, 24);
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(14, 10, W - 28, 24);
+        ctx.strokeRect(14, 10, barW, 24);
 
         ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
-        ctx.fillRect(15, 11, Math.max(0, (W - 30) * progress), 22);
+        ctx.fillRect(15, 11, Math.max(0, (barW - 2) * progress), 22);
 
         ctx.fillStyle = '#f8fafc';
         ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
@@ -1960,7 +2037,7 @@
         ctx.fillText(`🎵 ${st.song?.title || ''}`, 22, 26);
         ctx.textAlign = 'right';
         ctx.fillStyle = '#7dd3fc';
-        ctx.fillText(`${progressPct}%`, W - 22, 26);
+        ctx.fillText(`${progressPct}%`, 14 + barW - 8, 26);
 
         // Piso translúcido estilo escenario rítmico
         ctx.fillStyle = 'rgba(12, 34, 68, 0.78)';

@@ -28,10 +28,12 @@ class SoundEffectsEngine {
         this.audioCtx.resume();
       }
       window.removeEventListener('click', unlock);
+      window.removeEventListener('touchstart', unlock);
       window.removeEventListener('keydown', unlock);
     };
 
     window.addEventListener('click', unlock, { once: true });
+    window.addEventListener('touchstart', unlock, { once: true, passive: true });
     window.addEventListener('keydown', unlock, { once: true });
   }
 
@@ -204,6 +206,60 @@ class SoundEffectsEngine {
         osc.start(t);
         osc.stop(t + 0.22);
       });
+    } catch (e) {}
+  }
+
+  // SFX Arcade: Golpe/nota musical breve y suave al atrapar en la línea de acierto
+  playRhythmHit(laneIdx = 2, isVinyl = false, isPerfect = false) {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.audioCtx) return;
+
+    try {
+      const ctx = this.audioCtx;
+      const t = ctx.currentTime;
+      const scale = [329.63, 392.0, 440.0, 523.25, 587.33]; // E4, G4, A4, C5, D5
+      const safeLane = Math.max(0, Math.min(scale.length - 1, Number(laneIdx) || 0));
+      const baseFreq = scale[safeLane] * (isVinyl ? 1.5 : 1);
+
+      // Micro-golpe táctil suave (kick/tap corto que no choca con la canción)
+      const tapOsc = ctx.createOscillator();
+      const tapGain = ctx.createGain();
+      tapOsc.type = 'sine';
+      tapOsc.frequency.setValueAtTime(175, t);
+      tapOsc.frequency.exponentialRampToValueAtTime(72, t + 0.038);
+      tapGain.gain.setValueAtTime(isPerfect ? 0.065 : 0.048, t);
+      tapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
+      tapOsc.connect(tapGain);
+      tapGain.connect(ctx.destination);
+      tapOsc.start(t);
+      tapOsc.stop(t + 0.045);
+
+      // Nota melódica breve estilo piano/kalimba
+      const noteOsc = ctx.createOscillator();
+      const noteGain = ctx.createGain();
+      noteOsc.type = isPerfect ? 'triangle' : 'sine';
+      noteOsc.frequency.setValueAtTime(baseFreq, t);
+      noteGain.gain.setValueAtTime(0.001, t);
+      noteGain.gain.linearRampToValueAtTime(isPerfect ? 0.095 : 0.075, t + 0.006);
+      noteGain.gain.exponentialRampToValueAtTime(0.001, t + (isVinyl ? 0.16 : 0.12));
+      noteOsc.connect(noteGain);
+      noteGain.connect(ctx.destination);
+      noteOsc.start(t);
+      noteOsc.stop(t + (isVinyl ? 0.17 : 0.13));
+
+      if (isVinyl) {
+        const chimeOsc = ctx.createOscillator();
+        const chimeGain = ctx.createGain();
+        chimeOsc.type = 'sine';
+        chimeOsc.frequency.setValueAtTime(baseFreq * 1.5, t + 0.02);
+        chimeGain.gain.setValueAtTime(0.045, t + 0.02);
+        chimeGain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+        chimeOsc.connect(chimeGain);
+        chimeGain.connect(ctx.destination);
+        chimeOsc.start(t + 0.02);
+        chimeOsc.stop(t + 0.18);
+      }
     } catch (e) {}
   }
 
