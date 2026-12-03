@@ -141,6 +141,7 @@
   };
 
   const RHYTHM_LANES = [68, 154, 240, 326, 412];
+  const RHYTHM_HIT_Y = 410;
 
   class MiloArcadeController {
     constructor(rootEl) {
@@ -255,10 +256,18 @@
 
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
           this.catchState.keys.left = true;
+          this.catchState.player.pointerTargetX = null;
           e.preventDefault();
         } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
           this.catchState.keys.right = true;
+          this.catchState.player.pointerTargetX = null;
           e.preventDefault();
+        } else if (this.catchState.rhythmMode && e.key >= '1' && e.key <= '5') {
+          const idx = parseInt(e.key, 10) - 1;
+          if (RHYTHM_LANES[idx] !== undefined) {
+            this.catchState.player.pointerTargetX = RHYTHM_LANES[idx];
+            e.preventDefault();
+          }
         } else if (e.key === ' ' || e.key === 'Escape') {
           if (e.key === ' ') e.preventDefault();
           this._toggleCatchPause();
@@ -548,7 +557,25 @@
         return '🕹️ Modo clásico: dificultad progresiva de fácil a difícil sin música del juego.';
       }
       const bpm = this._getSongBPM(song);
-      return `🎹 Modo rítmico: portada de "${song.title}" de fondo, notas al ritmo (${bpm} BPM), trampas independientes y victoria al completar la canción.`;
+      return `🎹 Modo rítmico: portada de "${song.title}" de fondo, carriles al ritmo (${bpm} BPM), línea de acierto y sin trampas.`;
+    }
+
+    _getCatchLegendHTML() {
+      const song = this._getSelectedGameSong();
+      if (song) {
+        return `
+          <span>🎵 Nota en la línea: <strong>+10 pts</strong> (+5 ¡Perfecto!)</span>
+          <span>💿 Vinilo en la línea: <strong>+25 pts</strong> (+5 ¡Perfecto!)</span>
+          <span>🎹 Carriles al ritmo · <strong>Sin trampas</strong></span>
+          <span>⚠️ Dejar pasar 3 notas/discos buenos: <strong>Fin</strong></span>
+        `;
+      }
+      return `
+        <span>🎵 Nota musical: <strong>+10 pts</strong></span>
+        <span>💿 Vinilo dorado: <strong>+25 pts</strong></span>
+        <span>🧪 Nota tóxica / disco roto: <strong>-1 vida</strong></span>
+        <span>⚠️ Dejar pasar 3 notas/discos buenos: <strong>Fin</strong></span>
+      `;
     }
 
     _buildMusicSelectHTML() {
@@ -576,6 +603,8 @@
         this.selectedGameMusicId = e.target.value || '';
         const hintEl = container.querySelector('#catchMusicModeHint');
         if (hintEl) hintEl.textContent = this._getMusicModeHintText();
+        const legendEl = container.querySelector('#catchLegend');
+        if (legendEl) legendEl.innerHTML = this._getCatchLegendHTML();
         const song = this._getSelectedGameSong();
         if (song) {
           this._getSongCoverEntry(song);
@@ -823,11 +852,8 @@
                   <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
                 </div>
                 <h3>Atrapa Notas</h3>
-                <div class="catch-legend">
-                  <span>🎵 Nota musical: <strong>+10 pts</strong></span>
-                  <span>💿 Vinilo dorado: <strong>+25 pts</strong></span>
-                  <span>🧪 Nota tóxica / disco roto: <strong>-1 vida</strong></span>
-                  <span>⚠️ Dejar pasar 3 notas/discos buenos: <strong>Fin</strong></span>
+                <div class="catch-legend" id="catchLegend">
+                  ${this._getCatchLegendHTML()}
                 </div>
                 ${this._buildMusicSelectHTML()}
                 <p class="catch-controls-hint">
@@ -878,8 +904,10 @@
         rhythmPatternDir: 1,
         rhythmNotesSpawned: 0,
         lastRhythmSpawnTime: -1,
-        trapSpawnTimer: 1.05,
         beatPulse: 0,
+        laneFlashes: [0, 0, 0, 0, 0],
+        laneFlashColors: ['#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8'],
+        laneMissFlashes: [0, 0, 0, 0, 0],
         coverEntry: initialSong ? this._getSongCoverEntry(initialSong) : null,
         score: 0,
         lives: 3,
@@ -1038,8 +1066,10 @@
       st.rhythmPatternDir = Math.random() < 0.5 ? 1 : -1;
       st.rhythmNotesSpawned = 0;
       st.lastRhythmSpawnTime = -1;
-      st.trapSpawnTimer = 1.05;
       st.beatPulse = 0;
+      st.laneFlashes = [0, 0, 0, 0, 0];
+      st.laneFlashColors = ['#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8'];
+      st.laneMissFlashes = [0, 0, 0, 0, 0];
       st.coverEntry = song ? this._getSongCoverEntry(song) : null;
       if (song) {
         this._loadSongEnergyProfile(song);
@@ -1236,26 +1266,6 @@
       return true;
     }
 
-    _isGoodLaneClearOfTraps(st, gx, gvy) {
-      const catchY = st.player.y + 18;
-      const gCatch = (catchY + 36) / gvy;
-      for (const item of st.items) {
-        if (item.type !== 'toxic-note' && item.type !== 'cracked-vinyl') continue;
-        if (item.y < 145 && Math.abs(gx - item.x) < 78) return false;
-        const relV = gvy - item.vy;
-        if (Math.abs(relV) > 1) {
-          const tMeet = (item.y + 36) / relV;
-          if (tMeet > 0) {
-            const yMeet = -36 + gvy * tMeet;
-            if (yMeet >= -40 && yMeet <= st.logicalH && Math.abs(gx - item.x) < 74) return false;
-          }
-        }
-        const tCatch = (catchY - item.y) / Math.max(1, item.vy);
-        if (Math.abs(gCatch - tCatch) < 0.34 && Math.abs(gx - item.x) < 84) return false;
-      }
-      return true;
-    }
-
     _spawnCatchItem(spawnInterval = 0.7) {
       const st = this.catchState;
       const difficulty = this._getCatchDifficulty(st);
@@ -1332,16 +1342,16 @@
 
       if (!isDownBeat && !allowHalfBeat) return;
 
-      const vy = Math.min(395, Math.max(210, 210 + (snapshot.bpm - 80) * 1.8 + snapshot.energy * 85));
-      const fallTime = (st.player.y + 36) / vy;
+      const vy = Math.min(365, Math.max(205, 205 + (snapshot.bpm - 80) * 1.65 + snapshot.energy * 75));
+      const fallTime = (RHYTHM_HIT_Y + 36) / vy;
       const progressInfo = this._getCatchSongProgress(st);
-      if (progressInfo.duration - progressInfo.current <= Math.max(1.45, fallTime + 0.35)) {
+      if (progressInfo.duration - progressInfo.current <= Math.max(1.45, fallTime + 0.45)) {
         return;
       }
 
       st.lastRhythmSpawnTime = st.rhythmClock;
 
-      // Secuencia ordenada estilo piano/ritmo a través de los carriles
+      // Secuencia ordenada por carriles/columnas al ritmo de la canción (sin trampas)
       let step = st.rhythmPatternDir || 1;
       if (isDownBeat && timeSinceLast >= 0.38 && Math.random() < 0.22) {
         step *= 2;
@@ -1362,66 +1372,23 @@
       const isGoldenBeat = (subBeatIdx > 0 && subBeatIdx % 16 === 0) ||
         (snapshot.onset > 0.62 && st.rhythmNotesSpawned % 6 === 5);
       const mainType = isGoldenBeat ? 'vinyl' : 'note';
-      const itemVy = mainType === 'vinyl' ? vy * 1.05 : vy;
-
-      // Evitar caer justo sobre una trampa activa en ese carril
-      if (!this._isGoodLaneClearOfTraps(st, RHYTHM_LANES[laneIdx], itemVy)) {
-        const altLanes = [laneIdx - 1, laneIdx + 1, laneIdx - 2, laneIdx + 2, laneIdx]
-          .filter(idx => idx >= 0 && idx < RHYTHM_LANES.length);
-        const clearLane = altLanes.find(idx => this._isGoodLaneClearOfTraps(st, RHYTHM_LANES[idx], itemVy));
-        if (clearLane !== undefined) {
-          laneIdx = clearLane;
-        }
-      }
+      const itemVy = mainType === 'vinyl' ? vy * 1.04 : vy;
 
       st.lastNoteLane = laneIdx;
       st.rhythmNotesSpawned += 1;
 
       st.items.push({
         type: mainType,
+        laneIdx,
         x: RHYTHM_LANES[laneIdx],
         y: -36,
         vy: itemVy,
         vx: 0,
-        radius: mainType === 'vinyl' ? 29 : 27,
-        rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 2.5,
+        radius: mainType === 'vinyl' ? 28 : 26,
+        rot: 0,
+        rotSpeed: mainType === 'vinyl' ? 2.2 : 0,
         doubleBeam: !isDownBeat || snapshot.energy > 0.65
       });
-    }
-
-    _spawnIndependentTrap(st, snapshot) {
-      const progressInfo = this._getCatchSongProgress(st);
-      if (progressInfo.duration - progressInfo.current <= 1.35) {
-        st.trapSpawnTimer = 0.5;
-        return;
-      }
-
-      const trapType = Math.random() < 0.56 ? 'toxic-note' : 'cracked-vinyl';
-      const tvy = 228 + snapshot.energy * 105 + Math.random() * 52;
-      const candidates = shuffleArray([58, 111, 154, 197, 240, 283, 326, 369, 412, 422]);
-      const chosenX = candidates.find(x => this._isTrapPlacementFair(st, x, tvy));
-
-      if (chosenX === undefined) {
-        // Reintentar pronto si todas las trayectorias inmediatas cruzan una nota buena
-        st.trapSpawnTimer = 0.22;
-        return;
-      }
-
-      st.items.push({
-        type: trapType,
-        x: chosenX,
-        y: -36,
-        vy: tvy,
-        vx: 0,
-        radius: trapType === 'cracked-vinyl' ? 29 : 27,
-        rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 3.2,
-        doubleBeam: false
-      });
-
-      const baseInterval = 1.38 - snapshot.energy * 0.45 + (Math.random() - 0.5) * 0.34;
-      st.trapSpawnTimer = Math.max(0.72, Math.min(1.52, baseInterval));
     }
 
     _emitCatchParticles(x, y, color, count = 10) {
@@ -1518,9 +1485,15 @@
       if (st.missFlashTimer > 0) st.missFlashTimer = Math.max(0, st.missFlashTimer - dt);
       if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
       if (st.player.bounce > 0) st.player.bounce = Math.max(0, st.player.bounce - dt * 5);
+      if (st.laneFlashes) {
+        for (let l = 0; l < st.laneFlashes.length; l++) {
+          if (st.laneFlashes[l] > 0) st.laneFlashes[l] = Math.max(0, st.laneFlashes[l] - dt * 3.6);
+          if (st.laneMissFlashes[l] > 0) st.laneMissFlashes[l] = Math.max(0, st.laneMissFlashes[l] - dt * 3.2);
+        }
+      }
 
-      // Movimiento del jugador
-      const moveSpeed = 430;
+      // Movimiento del jugador (normal de lado a lado sin deformación)
+      const moveSpeed = 450;
       const prevX = st.player.x;
       const moveLeft = st.keys.left || st.keys.touchLeft;
       const moveRight = st.keys.right || st.keys.touchRight;
@@ -1531,23 +1504,19 @@
         st.player.x += moveSpeed * dt;
       } else if (st.player.pointerTargetX !== null) {
         const diff = st.player.pointerTargetX - st.player.x;
-        st.player.x += diff * Math.min(1, dt * 16);
+        st.player.x += diff * Math.min(1, dt * 20);
       }
 
       const halfW = st.player.w / 2 + 8;
       st.player.x = Math.max(halfW, Math.min(st.logicalW - halfW, st.player.x));
 
       const dx = (st.player.x - prevX) / Math.max(dt, 0.001);
-      const targetTilt = Math.max(-0.14, Math.min(0.14, dx * 0.00035));
+      const targetTilt = Math.max(-0.08, Math.min(0.08, dx * 0.00022));
       st.player.tilt += (targetTilt - st.player.tilt) * Math.min(1, dt * 14);
 
-      // Spawn de objetos: rítmico + trampas independientes O progresivo clásico ("Sin canción")
+      // Spawn de objetos: carriles rítmicos (sin trampas) O modo clásico ("Sin canción")
       if (st.rhythmMode && rhythmSnapshot) {
         this._spawnRhythmStep(st, rhythmSnapshot);
-        st.trapSpawnTimer -= dt;
-        if (st.trapSpawnTimer <= 0) {
-          this._spawnIndependentTrap(st, rhythmSnapshot);
-        }
       } else {
         const difficulty = this._getCatchDifficulty(st);
         const spawnInterval = Math.max(0.26, 0.86 - difficulty * 0.54);
@@ -1558,95 +1527,175 @@
         }
       }
 
-      // Hitbox del Mini Milo J
-      const hitLeft = st.player.x - st.player.w * 0.38;
-      const hitRight = st.player.x + st.player.w * 0.38;
-      const hitTop = st.player.y + 8;
-      const hitBottom = st.player.y + st.player.h - 6;
+      if (st.rhythmMode) {
+        // Modo rítmico por carriles y línea de acierto (sin trampas)
+        for (let i = st.items.length - 1; i >= 0; i--) {
+          const item = st.items[i];
+          item.x += item.vx * dt;
+          item.y += item.vy * dt;
+          item.rot += item.rotSpeed * dt;
 
-      for (let i = st.items.length - 1; i >= 0; i--) {
-        const item = st.items[i];
-        item.x += item.vx * dt;
-        item.y += item.vy * dt;
-        item.rot += item.rotSpeed * dt;
+          const inCaptureBand = item.y >= RHYTHM_HIT_Y - 34 && item.y <= RHYTHM_HIT_Y + 36;
+          const playerInLane = Math.abs(st.player.x - item.x) <= 44;
+          const justEnteredLane = Math.abs(prevX - item.x) > 44 && playerInLane;
+          const onSweetSpot = item.y >= RHYTHM_HIT_Y - 12;
 
-        if (item.x < 24 || item.x > st.logicalW - 24) {
-          item.vx *= -1;
-          item.x = Math.max(24, Math.min(st.logicalW - 24, item.x));
-        }
+          if (inCaptureBand && playerInLane && (onSweetSpot || justEnteredLane)) {
+            const distToLine = Math.abs(item.y - RHYTHM_HIT_Y);
+            const isPerfect = distToLine <= 18;
+            const laneIdx = item.laneIdx !== undefined
+              ? item.laneIdx
+              : RHYTHM_LANES.reduce((best, lx, idx) => Math.abs(lx - item.x) < Math.abs(RHYTHM_LANES[best] - item.x) ? idx : best, 0);
 
-        // Colisión círculo vs rectángulo
-        const closestX = Math.max(hitLeft, Math.min(item.x, hitRight));
-        const closestY = Math.max(hitTop, Math.min(item.y, hitBottom));
-        const distSq = (item.x - closestX) ** 2 + (item.y - closestY) ** 2;
+            if (item.type === 'vinyl') {
+              const pts = isPerfect ? 30 : 25;
+              st.score += pts;
+              st.vinylsCaught += 1;
+              st.player.bounce = 0.85;
+              st.laneFlashes[laneIdx] = 1;
+              st.laneFlashColors[laneIdx] = '#facc15';
+              this._emitCatchParticles(item.x, RHYTHM_HIT_Y, '#facc15', isPerfect ? 18 : 12);
+              this._addPopup(
+                item.x,
+                RHYTHM_HIT_Y - 18,
+                isPerfect ? `¡Perfecto! +${pts} 💿` : `¡Bien! +${pts} 💿`,
+                isPerfect ? '#fef08a' : '#fde047'
+              );
+              if (window.soundFX?.playCatchVinyl) window.soundFX.playCatchVinyl();
+            } else {
+              const pts = isPerfect ? 15 : 10;
+              st.score += pts;
+              st.notesCaught += 1;
+              st.player.bounce = 0.7;
+              st.laneFlashes[laneIdx] = 1;
+              st.laneFlashColors[laneIdx] = isPerfect ? '#7dd3fc' : '#38bdf8';
+              this._emitCatchParticles(item.x, RHYTHM_HIT_Y, isPerfect ? '#bae6fd' : '#38bdf8', isPerfect ? 14 : 9);
+              this._addPopup(
+                item.x,
+                RHYTHM_HIT_Y - 16,
+                isPerfect ? `¡Perfecto! +${pts} ♪` : `¡Bien! +${pts} ♪`,
+                isPerfect ? '#bae6fd' : '#7dd3fc'
+              );
+              if (window.soundFX?.playCatchNote) window.soundFX.playCatchNote();
+            }
 
-        if (distSq <= (item.radius * 0.92) ** 2) {
-          if (item.type === 'note') {
-            st.score += 10;
-            st.notesCaught += 1;
-            st.player.bounce = 1;
-            this._emitCatchParticles(item.x, item.y, '#38bdf8', 10);
-            this._addPopup(item.x, item.y - 10, '+10 ♪', st.rhythmMode ? '#7dd3fc' : '#0284c7');
-            if (window.soundFX?.playCatchNote) window.soundFX.playCatchNote();
-          } else if (item.type === 'vinyl') {
-            st.score += 25;
-            st.vinylsCaught += 1;
-            st.player.bounce = 1.25;
-            this._emitCatchParticles(item.x, item.y, '#facc15', 16);
-            this._addPopup(item.x, item.y - 12, '+25 💿', st.rhythmMode ? '#fde047' : '#b45309');
-            if (window.soundFX?.playCatchVinyl) window.soundFX.playCatchVinyl();
-          } else if (item.type === 'toxic-note' || item.type === 'cracked-vinyl') {
-            if (st.invulnTimer <= 0) {
-              st.lives -= 1;
-              st.invulnTimer = 0.95;
-              st.shakeTimer = 0.28;
-              this._emitCatchParticles(item.x, item.y, '#a855f7', 12);
-              this._emitCatchParticles(item.x, item.y, '#84cc16', 6);
-              const msg = item.type === 'cracked-vinyl' ? '¡Disco roto! -1 ❤️' : '¡Nota tóxica! -1 ❤️';
-              this._addPopup(item.x, item.y - 10, msg, st.rhythmMode ? '#f472b6' : '#7e22ce');
-              if (window.soundFX?.playHitObstacle) window.soundFX.playHitObstacle();
+            st.items.splice(i, 1);
+            this._updateCatchHUD();
+            continue;
+          }
 
-              if (st.lives <= 0) {
-                st.items.splice(i, 1);
-                this._updateCatchHUD();
-                this._finishCatchMatch(false, 'lives');
-                return;
-              }
-              if (st.rhythmMode) {
-                this._triggerGameAudioGlitch();
-              }
+          if (item.y > RHYTHM_HIT_Y + 42) {
+            const laneIdx = item.laneIdx !== undefined
+              ? item.laneIdx
+              : RHYTHM_LANES.reduce((best, lx, idx) => Math.abs(lx - item.x) < Math.abs(RHYTHM_LANES[best] - item.x) ? idx : best, 0);
+            st.items.splice(i, 1);
+            st.missedGood += 1;
+            st.missFlashTimer = 0.28;
+            if (st.laneMissFlashes) st.laneMissFlashes[laneIdx] = 1;
+            this._emitCatchParticles(item.x, RHYTHM_HIT_Y + 12, '#f97316', 8);
+            this._addPopup(
+              Math.max(66, Math.min(st.logicalW - 66, item.x)),
+              RHYTHM_HIT_Y + 14,
+              `¡Pasó! (${st.missedGood}/3)`,
+              '#fb923c'
+            );
+            if (window.soundFX?.playWrong) window.soundFX.playWrong();
+            this._updateCatchHUD();
+
+            if (st.missedGood >= 3) {
+              this._finishCatchMatch(false, 'missed');
+              return;
             }
           }
-
-          st.items.splice(i, 1);
-          this._updateCatchHUD();
-          continue;
         }
+      } else {
+        // Hitbox del Mini Milo J (modo clásico "Sin canción")
+        const hitLeft = st.player.x - st.player.w * 0.38;
+        const hitRight = st.player.x + st.player.w * 0.38;
+        const hitTop = st.player.y + 8;
+        const hitBottom = st.player.y + st.player.h - 6;
 
-        const isGoodItem = item.type === 'note' || item.type === 'vinyl';
-        if (isGoodItem && item.y >= st.logicalH - 18) {
-          st.items.splice(i, 1);
-          st.missedGood += 1;
-          st.missFlashTimer = 0.28;
-          this._emitCatchParticles(item.x, st.logicalH - 28, '#f97316', 8);
-          this._addPopup(
-            Math.max(66, Math.min(st.logicalW - 66, item.x)),
-            st.logicalH - 42,
-            `¡Pasó! (${st.missedGood}/3)`,
-            '#fb923c'
-          );
-          if (window.soundFX?.playWrong) window.soundFX.playWrong();
-          this._updateCatchHUD();
+        for (let i = st.items.length - 1; i >= 0; i--) {
+          const item = st.items[i];
+          item.x += item.vx * dt;
+          item.y += item.vy * dt;
+          item.rot += item.rotSpeed * dt;
 
-          if (st.missedGood >= 3) {
-            this._finishCatchMatch(false, 'missed');
-            return;
+          if (item.x < 24 || item.x > st.logicalW - 24) {
+            item.vx *= -1;
+            item.x = Math.max(24, Math.min(st.logicalW - 24, item.x));
           }
-          continue;
-        }
 
-        if (item.y > st.logicalH + 40) {
-          st.items.splice(i, 1);
+          // Colisión círculo vs rectángulo
+          const closestX = Math.max(hitLeft, Math.min(item.x, hitRight));
+          const closestY = Math.max(hitTop, Math.min(item.y, hitBottom));
+          const distSq = (item.x - closestX) ** 2 + (item.y - closestY) ** 2;
+
+          if (distSq <= (item.radius * 0.92) ** 2) {
+            if (item.type === 'note') {
+              st.score += 10;
+              st.notesCaught += 1;
+              st.player.bounce = 1;
+              this._emitCatchParticles(item.x, item.y, '#38bdf8', 10);
+              this._addPopup(item.x, item.y - 10, '+10 ♪', '#0284c7');
+              if (window.soundFX?.playCatchNote) window.soundFX.playCatchNote();
+            } else if (item.type === 'vinyl') {
+              st.score += 25;
+              st.vinylsCaught += 1;
+              st.player.bounce = 1.25;
+              this._emitCatchParticles(item.x, item.y, '#facc15', 16);
+              this._addPopup(item.x, item.y - 12, '+25 💿', '#b45309');
+              if (window.soundFX?.playCatchVinyl) window.soundFX.playCatchVinyl();
+            } else if (item.type === 'toxic-note' || item.type === 'cracked-vinyl') {
+              if (st.invulnTimer <= 0) {
+                st.lives -= 1;
+                st.invulnTimer = 0.95;
+                st.shakeTimer = 0.28;
+                this._emitCatchParticles(item.x, item.y, '#a855f7', 12);
+                this._emitCatchParticles(item.x, item.y, '#84cc16', 6);
+                const msg = item.type === 'cracked-vinyl' ? '¡Disco roto! -1 ❤️' : '¡Nota tóxica! -1 ❤️';
+                this._addPopup(item.x, item.y - 10, msg, '#7e22ce');
+                if (window.soundFX?.playHitObstacle) window.soundFX.playHitObstacle();
+
+                if (st.lives <= 0) {
+                  st.items.splice(i, 1);
+                  this._updateCatchHUD();
+                  this._finishCatchMatch(false, 'lives');
+                  return;
+                }
+              }
+            }
+
+            st.items.splice(i, 1);
+            this._updateCatchHUD();
+            continue;
+          }
+
+          const isGoodItem = item.type === 'note' || item.type === 'vinyl';
+          if (isGoodItem && item.y >= st.logicalH - 18) {
+            st.items.splice(i, 1);
+            st.missedGood += 1;
+            st.missFlashTimer = 0.28;
+            this._emitCatchParticles(item.x, st.logicalH - 28, '#f97316', 8);
+            this._addPopup(
+              Math.max(66, Math.min(st.logicalW - 66, item.x)),
+              st.logicalH - 42,
+              `¡Pasó! (${st.missedGood}/3)`,
+              '#fb923c'
+            );
+            if (window.soundFX?.playWrong) window.soundFX.playWrong();
+            this._updateCatchHUD();
+
+            if (st.missedGood >= 3) {
+              this._finishCatchMatch(false, 'missed');
+              return;
+            }
+            continue;
+          }
+
+          if (item.y > st.logicalH + 40) {
+            st.items.splice(i, 1);
+          }
         }
       }
 
@@ -1803,19 +1852,93 @@
         ctx.fillStyle = veil;
         ctx.fillRect(0, 0, W, H);
 
-        // Carriles rítmicos sutiles tipo piano/rhythm
-        const laneAlpha = 0.08 + (st.beatPulse || 0) * 0.1;
-        ctx.strokeStyle = `rgba(186, 230, 253, ${laneAlpha.toFixed(3)})`;
-        ctx.lineWidth = 1.2;
-        for (const lx of RHYTHM_LANES) {
-          ctx.beginPath();
-          ctx.moveTo(lx, 42);
-          ctx.lineTo(lx, H - 28);
-          ctx.stroke();
+        // Carriles/columnas rítmicas + zona/línea de acierto
+        const colHalfW = 37;
+        const activeLaneIdx = RHYTHM_LANES.reduce(
+          (best, lx, idx) => Math.abs(lx - st.player.x) < Math.abs(RHYTHM_LANES[best] - st.player.x) ? idx : best,
+          0
+        );
 
+        // Banda de impacto horizontal
+        const hitZoneGrad = ctx.createLinearGradient(0, RHYTHM_HIT_Y - 26, 0, RHYTHM_HIT_Y + 26);
+        hitZoneGrad.addColorStop(0, 'rgba(56, 189, 248, 0.0)');
+        hitZoneGrad.addColorStop(0.5, `rgba(56, 189, 248, ${(0.18 + (st.beatPulse || 0) * 0.1).toFixed(3)})`);
+        hitZoneGrad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+        ctx.fillStyle = hitZoneGrad;
+        ctx.fillRect(14, RHYTHM_HIT_Y - 26, W - 28, 52);
+
+        for (let idx = 0; idx < RHYTHM_LANES.length; idx++) {
+          const lx = RHYTHM_LANES[idx];
+          const isActiveLane = idx === activeLaneIdx;
+          const flash = st.laneFlashes ? st.laneFlashes[idx] : 0;
+          const missFlash = st.laneMissFlashes ? st.laneMissFlashes[idx] : 0;
+
+          // Fondo de columna
+          ctx.fillStyle = flash > 0
+            ? `rgba(56, 189, 248, ${(0.10 + flash * 0.18).toFixed(3)})`
+            : missFlash > 0
+              ? `rgba(249, 115, 22, ${(0.08 + missFlash * 0.16).toFixed(3)})`
+              : isActiveLane
+                ? 'rgba(56, 189, 248, 0.12)'
+                : 'rgba(15, 23, 42, 0.22)';
+          ctx.fillRect(lx - colHalfW, 42, colHalfW * 2, RHYTHM_HIT_Y - 42 + 12);
+
+          // Bordes sutiles de carril
+          ctx.strokeStyle = isActiveLane
+            ? 'rgba(125, 211, 252, 0.42)'
+            : `rgba(186, 230, 253, ${(0.14 + (st.beatPulse || 0) * 0.08).toFixed(3)})`;
+          ctx.lineWidth = isActiveLane ? 1.6 : 1;
+          ctx.strokeRect(lx - colHalfW, 42, colHalfW * 2, RHYTHM_HIT_Y - 42 + 12);
+        }
+
+        // Línea horizontal de acierto/captura
+        ctx.strokeStyle = st.beatPulse > 0.35 ? 'rgba(186, 230, 253, 0.85)' : 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(18, RHYTHM_HIT_Y);
+        ctx.lineTo(W - 18, RHYTHM_HIT_Y);
+        ctx.stroke();
+
+        // Receptores circulares de cada carril en la línea de acierto
+        for (let idx = 0; idx < RHYTHM_LANES.length; idx++) {
+          const lx = RHYTHM_LANES[idx];
+          const isActiveLane = idx === activeLaneIdx;
+          const flash = st.laneFlashes ? st.laneFlashes[idx] : 0;
+          const missFlash = st.laneMissFlashes ? st.laneMissFlashes[idx] : 0;
+          const flashColor = st.laneFlashColors ? st.laneFlashColors[idx] : '#7dd3fc';
+          const baseRadius = 21 + (st.beatPulse || 0) * 2;
+
+          ctx.save();
+          if (flash > 0) {
+            ctx.strokeStyle = flashColor;
+            ctx.globalAlpha = flash * 0.85;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(lx, RHYTHM_HIT_Y, baseRadius + (1 - flash) * 18, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+
+          ctx.fillStyle = missFlash > 0
+            ? `rgba(249, 115, 22, ${(0.35 * missFlash).toFixed(3)})`
+            : flash > 0
+              ? 'rgba(125, 211, 252, 0.34)'
+              : isActiveLane
+                ? 'rgba(56, 189, 248, 0.28)'
+                : 'rgba(15, 23, 42, 0.45)';
+          ctx.strokeStyle = missFlash > 0
+            ? '#fb923c'
+            : flash > 0
+              ? flashColor
+              : isActiveLane
+                ? '#bae6fd'
+                : 'rgba(125, 211, 252, 0.48)';
+          ctx.lineWidth = isActiveLane || flash > 0 ? 2.6 : 1.6;
           ctx.beginPath();
-          ctx.arc(lx, st.player.y + 22, 11 + (st.beatPulse || 0) * 3, 0, Math.PI * 2);
+          ctx.arc(lx, RHYTHM_HIT_Y, baseRadius, 0, Math.PI * 2);
+          ctx.fill();
           ctx.stroke();
+          ctx.restore();
         }
 
         // Barra superior de progreso de la canción
@@ -1892,6 +2015,19 @@
       for (const item of st.items) {
         ctx.save();
         ctx.translate(item.x, item.y);
+
+        if (st.rhythmMode && Math.abs(item.y - RHYTHM_HIT_Y) <= 44) {
+          const proximity = 1 - Math.abs(item.y - RHYTHM_HIT_Y) / 44;
+          ctx.save();
+          ctx.strokeStyle = item.type === 'vinyl'
+            ? `rgba(250, 204, 21, ${(0.35 + proximity * 0.55).toFixed(3)})`
+            : `rgba(125, 211, 252, ${(0.35 + proximity * 0.55).toFixed(3)})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 25 + proximity * 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
 
         if (item.type === 'note') {
           ctx.rotate(Math.sin(item.rot) * 0.22);
@@ -2096,7 +2232,7 @@
         ctx.restore();
       }
 
-      // Dibujar personaje Mini Milo J
+      // Dibujar personaje Mini Milo J (sin deformación ni estiramiento)
       const p = st.player;
       const blinkSkip = st.invulnTimer > 0 && Math.floor(st.invulnTimer * 16) % 2 === 0;
       if (!blinkSkip) {
@@ -2107,22 +2243,27 @@
         ctx.fill();
 
         const sprite = this._getSpriteInfo();
-        const bounceOffset = Math.sin(p.bounce * Math.PI) * 8;
-        const scalePop = 1 + Math.sin(p.bounce * Math.PI) * 0.08;
+        const hopMax = st.rhythmMode ? 4 : 8;
+        const bounceOffset = Math.sin(p.bounce * Math.PI) * hopMax;
+        const spriteRatio = sprite.aspectRatio || (220 / 380);
+        let drawH = st.rhythmMode ? 104 : p.h;
+        let drawW = drawH * spriteRatio;
+        if (drawW > 92) {
+          drawW = 92;
+          drawH = drawW / spriteRatio;
+        }
+        const anchorY = st.rhythmMode ? (H - 28 - drawH / 2) : (p.y + p.h / 2);
 
         ctx.save();
-        ctx.translate(p.x, p.y + p.h / 2 - bounceOffset);
+        ctx.translate(p.x, anchorY - bounceOffset);
         ctx.rotate(p.tilt);
-        ctx.scale(scalePop, scalePop);
 
         if (sprite.drawable) {
-          const drawH = p.h;
-          const drawW = Math.min(92, Math.max(60, drawH * (sprite.aspectRatio || 0.58)));
-
           if (sprite.isOpaqueRect) {
-            // Nunca dibujar cuadrado blanco: recortar en óvalo limpio
+            // Nunca dibujar cuadrado blanco: recortar en círculo/óvalo manteniendo proporción real
+            const rad = Math.min(drawW, drawH) * 0.48;
             ctx.beginPath();
-            ctx.ellipse(0, 0, drawW * 0.52, drawH * 0.48, 0, 0, Math.PI * 2);
+            ctx.arc(0, 0, rad, 0, Math.PI * 2);
             ctx.clip();
           }
           ctx.drawImage(sprite.drawable, -drawW / 2, -drawH / 2, drawW, drawH);
