@@ -71,6 +71,7 @@ class MiloPlayer {
         this._updatePlayUI(true);
         this._startTicker();
         if (window.miloMascot) window.miloMascot.setPlaying();
+        document.dispatchEvent(new CustomEvent('miloPlayerPlay', { detail: { player: this, source: 'local' } }));
       }
     });
     this.audioEl.addEventListener('pause', () => {
@@ -79,6 +80,7 @@ class MiloPlayer {
         this._updatePlayUI(false);
         this._stopTicker();
         if (window.miloMascot) window.miloMascot.setPaused();
+        document.dispatchEvent(new CustomEvent('miloPlayerPause', { detail: { player: this, source: 'local' } }));
       }
     });
     this.audioEl.addEventListener('error', () => {
@@ -244,11 +246,13 @@ class MiloPlayer {
       this._updatePlayUI(true);
       this._startTicker();
       if (window.miloMascot) window.miloMascot.setPlaying();
+      document.dispatchEvent(new CustomEvent('miloPlayerPlay', { detail: { player: this, source: 'youtube' } }));
     } else if (e.data === 2) { // PAUSED
       this.playing = false;
       this._updatePlayUI(false);
       this._stopTicker();
       if (window.miloMascot) window.miloMascot.setPaused();
+      document.dispatchEvent(new CustomEvent('miloPlayerPause', { detail: { player: this, source: 'youtube' } }));
     } else if (e.data === 0) { // ENDED
       this._onEnded();
     }
@@ -328,6 +332,9 @@ class MiloPlayer {
 
     // Notificar cambio de pista a app.js
     document.dispatchEvent(new CustomEvent('trackChanged', { detail: { index, song } }));
+    if (autoPlay) {
+      document.dispatchEvent(new CustomEvent('miloPlayerPlay', { detail: { player: this, source: 'loadTrack' } }));
+    }
   }
 
   _updateAllUI(song) {
@@ -472,6 +479,7 @@ class MiloPlayer {
     this._updatePlayUI(true);
     this._startTicker();
     if (window.miloMascot) window.miloMascot.setPlaying();
+    document.dispatchEvent(new CustomEvent('miloPlayerPlay', { detail: { player: this, source: 'api' } }));
   }
 
   pause() {
@@ -486,6 +494,7 @@ class MiloPlayer {
     this._updatePlayUI(false);
     this._stopTicker();
     if (window.miloMascot) window.miloMascot.setPaused();
+    document.dispatchEvent(new CustomEvent('miloPlayerPause', { detail: { player: this, source: 'api' } }));
   }
 
   next() {

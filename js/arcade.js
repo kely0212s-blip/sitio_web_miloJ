@@ -183,7 +183,7 @@
       this.progress = loadProgress();
       this.screen = 'menu'; // 'menu' | 'catch' | 'trivia'
 
-      // Audio independiente del juego (no interfiere con MiloPlayer)
+      // Audio independiente del juego (cuando Atrapa Notas usa su propia canción, pausa temporalmente MiloPlayer)
       this.selectedGameMusicId = '';
       this._baseGameAudioVolume = 0.72;
       this.gameAudio = new Audio();
@@ -194,6 +194,9 @@
       this._coverImgCache = new Map();
       this._energyProfileCache = new Map();
       this._decodeAudioCtx = null;
+      this._mainPlayerPausedByGame = false;
+      this._handlingMainPlayerSync = false;
+      this._shownGameMusicToast = false;
       this._initGameAudioEvents();
 
       // Estado Atrapa Notas
@@ -268,6 +271,26 @@
     _bindGlobalEvents() {
       document.addEventListener('soundMuteChanged', () => this._updateSfxButtons());
 
+      document.addEventListener('miloPlayerPlay', () => {
+        if (this._handlingMainPlayerSync) return;
+        if (this._isGameMusicActive()) {
+          this._suspendMainPlayerForGame();
+          if (window.showToast && !this._shownGameMusicToast) {
+            this._shownGameMusicToast = true;
+            window.showToast('El reproductor principal queda en pausa mientras suena la música de Atrapa Notas.', 'info');
+          }
+        } else {
+          this._mainPlayerPausedByGame = false;
+        }
+      });
+
+      document.addEventListener('miloPlayerPause', () => {
+        if (this._handlingMainPlayerSync) return;
+        if (!this._isGameMusicActive()) {
+          this._mainPlayerPausedByGame = false;
+        }
+      });
+
       document.addEventListener('tabChanged', e => {
         if (e.detail?.tab !== 'juegos') {
           if (this.catchState && this.catchState.running && !this.catchState.paused) {
@@ -275,6 +298,7 @@
           } else {
             this._stopGameMusic();
           }
+          this._restoreMainPlayerAfterGame();
           this._pauseTriviaTimer();
         } else if (this.screen === 'trivia' && this.triviaState && !this.triviaState.answered) {
           this._resumeTriviaTimer();
@@ -659,6 +683,45 @@
       });
     }
 
+    _isMainPlayerPlaying(player = window.miloPlayer) {
+      if (!player) return false;
+      return Boolean(player.playing || (player.usingLocalAudio && player.audioEl && !player.audioEl.paused));
+    }
+
+    _isGameMusicActive() {
+      return Boolean(
+        this.screen === 'catch' &&
+        this.catchState &&
+        this.catchState.running &&
+        !this.catchState.paused &&
+        this.catchState.rhythmMode &&
+        this.selectedGameMusicId
+      );
+    }
+
+    _suspendMainPlayerForGame() {
+      const player = window.miloPlayer;
+      if (!player || !this._isMainPlayerPlaying(player)) return;
+      this._mainPlayerPausedByGame = true;
+      this._handlingMainPlayerSync = true;
+      try {
+        player.pause();
+      } catch (e) {}
+      this._handlingMainPlayerSync = false;
+    }
+
+    _restoreMainPlayerAfterGame() {
+      if (!this._mainPlayerPausedByGame) return;
+      this._mainPlayerPausedByGame = false;
+      const player = window.miloPlayer;
+      if (!player) return;
+      this._handlingMainPlayerSync = true;
+      try {
+        player.play();
+      } catch (e) {}
+      this._handlingMainPlayerSync = false;
+    }
+
     _startGameMusic() {
       this._resetGameAudioGlitch();
       if (!this.gameAudio) return;
@@ -671,6 +734,7 @@
         this._stopGameMusic();
         return;
       }
+      this._suspendMainPlayerForGame();
       try {
         this.gameAudio.loop = false;
         if (this.gameAudio.getAttribute('data-song-id') !== song.id || this.gameAudio.error) {
@@ -727,6 +791,7 @@
       this._stopCatchLoop();
       this._stopTriviaTimer();
       this._stopGameMusic();
+      this._restoreMainPlayerAfterGame();
       this.screen = 'menu';
       const sprite = this._getSpriteInfo();
       const p = this.progress;
@@ -833,6 +898,8 @@
     openCatchGame() {
       this._stopCatchLoop();
       this._stopTriviaTimer();
+      this._stopGameMusic();
+      this._restoreMainPlayerAfterGame();
       this.screen = 'catch';
       const sprite = this._getSpriteInfo();
 
@@ -1164,6 +1231,7 @@
       this._updateCatchHUD();
       this._syncPauseButtons(true, false);
 
+      this._shownGameMusicToast = false;
       this._startGameMusic();
       if (song && window.soundFX?.ensureContext) window.soundFX.ensureContext();
       if (window.soundFX?.playPop) window.soundFX.playPop(700);
@@ -1215,9 +1283,14 @@
       this._pauseGameMusic();
       this._setTouchPadVisible(false);
       this._syncPauseButtons(true, true);
+      const pauseHint = st.rhythmMode
+        ? (this._mainPlayerPausedByGame
+            ? 'Notas, temporizador y música del juego en pausa.<br />Tu reproductor principal se reanudará al terminar o volver al menú.'
+            : 'Notas, temporizador y música del juego en pausa.')
+        : 'Notas, obstáculos y temporizador en pausa.<br />Tu reproductor principal sigue sonando sin interrupciones.';
       st.overlayCard.innerHTML = `
         <h3>Juego en pausa</h3>
-        <p class="catch-controls-hint">Notas, obstáculos, temporizador y música del juego en pausa.<br />Tu reproductor principal sigue sonando sin interrupciones.</p>
+        <p class="catch-controls-hint">${pauseHint}</p>
         <div class="overlay-actions">
           <button class="btn-play-game" id="btnCatchResume">▶ Reanudar</button>
           <button class="btn-secondary-arcade" id="btnCatchQuit">← Volver al Menú</button>
@@ -1236,6 +1309,9 @@
       st.lastTs = performance.now();
       st.overlay.classList.remove('active');
       this._setTouchPadVisible(true);
+      if (st.rhythmMode && this.selectedGameMusicId) {
+        this._suspendMainPlayerForGame();
+      }
       this._resumeGameMusic();
       this._syncPauseButtons(true, false);
       if (window.soundFX?.playPop) window.soundFX.playPop(620);
@@ -1839,6 +1915,7 @@
       st.running = false;
       this._stopCatchLoop();
       this._stopGameMusic();
+      this._restoreMainPlayerAfterGame();
       this._setTouchPadVisible(false);
       this._syncPauseButtons(false, false);
 
@@ -2424,6 +2501,8 @@
     openTriviaGame() {
       this._stopCatchLoop();
       this._stopTriviaTimer();
+      this._stopGameMusic();
+      this._restoreMainPlayerAfterGame();
       this.screen = 'trivia';
 
       const sprite = this._getSpriteInfo();
