@@ -230,24 +230,6 @@ document.addEventListener('DOMContentLoaded', () => {
   tabBtns.forEach(b => b.addEventListener('click', () => switchTab(b.getAttribute('data-tab'))));
 
   /* =====================================================================
-     SONIDO UI
-     ===================================================================== */
-  const btnToggleSound = document.getElementById('btnToggleSound');
-  const soundIconMain  = document.getElementById('soundIconMain');
-  btnToggleSound?.addEventListener('click', () => {
-    if (!window.soundFX) return;
-    const muted = window.soundFX.toggleMute();
-    if (soundIconMain) soundIconMain.textContent = muted ? '🔇' : '🔊';
-    showToast(muted ? 'Efectos de clic silenciados' : 'Efectos de clic activados', 'info');
-  });
-
-  document.addEventListener('soundMuteChanged', e => {
-    if (soundIconMain) {
-      soundIconMain.textContent = e.detail?.muted ? '🔇' : '🔊';
-    }
-  });
-
-  /* =====================================================================
      CATÁLOGO DE CANCIONES
      ===================================================================== */
   const trackList    = document.getElementById('trackList');

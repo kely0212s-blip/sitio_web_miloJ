@@ -84,34 +84,52 @@
           <span class="brand-pill">166 MORÓN</span>
         </a>
         <div class="header-right-controls">
-          <button class="btn-back-intro" id="btnBackToIntro" title="Volver a la portada animada">
-            🏠 Portada
-          </button>
-          <button class="btn-icon-round" id="btnToggleSound" title="Activar / Silenciar efectos de clic" aria-label="Sonido UI">
-            <span id="soundIconMain">🔊</span>
+          <button class="btn-back-intro" id="btnBackToIntro" title="Volver al inicio / portada" aria-label="Volver al inicio / portada">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
           </button>
         </div>
       </div>
 
-      <!-- Barra de 4 pestañas independientes (sin Karaoke) -->
+      <!-- Barra de pestañas independientes -->
       <nav class="spa-tab-nav" aria-label="Secciones del sitio">
         <button class="tab-btn active" data-tab="canciones">
-          <span class="tab-emoji">🎵</span> Canciones
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </span>
+          <span>Canciones</span>
         </button>
         <button class="tab-btn" data-tab="albumes">
-          <span class="tab-emoji">💿</span> Álbumes
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
+          </span>
+          <span>Álbumes</span>
         </button>
         <button class="tab-btn" data-tab="historias">
-          <span class="tab-emoji">📖</span> Historias
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          </span>
+          <span>Historias</span>
         </button>
         <button class="tab-btn" data-tab="noticias">
-          <span class="tab-emoji">📰</span> Noticias
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M10 6h8"/><path d="M10 10h8"/><path d="M10 14h4"/></svg>
+          </span>
+          <span>Noticias</span>
         </button>
         <button class="tab-btn" data-tab="encantan">
-          <span class="tab-emoji">❤️</span> Me Encantan
+          <span class="tab-icon tab-icon-heart" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+          </span>
+          <span>Me Encantan</span>
         </button>
         <button class="tab-btn" data-tab="juegos">
-          <span class="tab-emoji">🕹️</span> Juegos
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
+          </span>
+          <span>Juegos</span>
         </button>
       </nav>
     </header>
@@ -385,7 +403,7 @@
 
       <!-- Info canción activa -->
       <div class="dock-track-info">
-        <div class="dock-cover" id="dockCover">
+        <div class="dock-cover" id="dockCover" role="button" tabindex="0" title="Toca para ver la letra" aria-label="Ver letra de la canción">
           <img id="dockCoverImg" src="" alt="" />
         </div>
         <div class="dock-text">
@@ -416,18 +434,32 @@
         </div>
       </div>
 
-      <!-- Acciones derecha: volumen, flotante y flechita expandir -->
+      <!-- Acciones derecha: volumen, Me Encantan, flotante y flechita expandir -->
       <div class="dock-right">
         <div class="dock-volume-wrap" title="Volumen">
-          <span>🔊</span>
+          <button class="btn-dock-volume" id="btnDockMute" type="button" title="Silenciar / Activar volumen" aria-label="Silenciar volumen">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+          </button>
           <div class="dock-volume-bar" id="dockVolumeBar" title="Volumen">
             <div class="dock-volume-fill" id="dockVolumeFill"></div>
           </div>
         </div>
-        <button class="btn-dock-float" id="btnDockToFloat" title="Modo flotante (estrella)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <button class="btn-dock-fav" id="dockFavBtn" type="button" title="Me Encanta" aria-label="Marcar como Me Encanta">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+          </svg>
         </button>
-        <button class="btn-dock-expand" id="btnDockExpand" title="Expandir reproductor">
+        <button class="btn-dock-float" id="btnDockToFloat" type="button" title="Modo flotante" aria-label="Modo flotante">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="7" y1="17" x2="17" y2="7"/>
+            <polyline points="7 7 17 7 17 17"/>
+          </svg>
+        </button>
+        <button class="btn-dock-expand" id="btnDockExpand" type="button" title="Expandir reproductor" aria-label="Expandir reproductor">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="17 14 12 9 7 14"/>
             <polyline points="17 20 12 15 7 20" opacity="0.55"/>
@@ -502,8 +534,11 @@
           <div class="expanded-header">
             <span class="expanded-mode-label">● EN REPRODUCCIÓN</span>
             <div style="display:flex;gap:0.5rem;align-items:center;">
-              <button class="btn-expanded-close" id="btnExpandedToFloat" title="Modo flotante (estrella)">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <button class="btn-expanded-close" id="btnExpandedToFloat" title="Modo flotante" aria-label="Modo flotante">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="7" y1="17" x2="17" y2="7"/>
+                  <polyline points="7 7 17 7 17 17"/>
+                </svg>
               </button>
               <button class="btn-expanded-close" id="btnExpandedClose" title="Minimizar abajo">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -554,11 +589,16 @@
           </div>
 
           <div class="expanded-volume-row">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.7"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg>
+            <button class="btn-expanded-mute" id="btnExpandedMute" type="button" title="Silenciar / Activar volumen" aria-label="Silenciar volumen">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              </svg>
+            </button>
             <div class="expanded-volume-bar" id="expandedVolumeBar" title="Volumen">
               <div class="expanded-volume-fill" id="expandedVolumeFill"></div>
             </div>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.85"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           </div>
 
           <button class="btn-flip-karaoke" id="btnFlipToKaraoke">

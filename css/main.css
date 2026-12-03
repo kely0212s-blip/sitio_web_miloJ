@@ -74,6 +74,9 @@ button {
 .btn-expanded-close,
 .btn-dock-expand,
 .btn-dock-float,
+.btn-dock-fav,
+.btn-dock-volume,
+.btn-expanded-mute,
 .btn-track-fav,
 .btn-expanded-fav {
   -webkit-appearance: none;
@@ -95,7 +98,12 @@ button {
 .karaoke-ctrl-btn svg,
 .btn-expanded-close svg,
 .btn-dock-expand svg,
-.btn-dock-float svg {
+.btn-dock-float svg,
+.btn-dock-fav svg,
+.btn-dock-volume svg,
+.btn-expanded-mute svg,
+.btn-back-intro svg,
+.tab-icon svg {
   display: block;
   flex-shrink: 0;
   pointer-events: none;
@@ -453,19 +461,22 @@ img { max-width: 100%; display: block; }
 }
 
 .btn-back-intro {
-  padding: 0.42rem 0.9rem;
-  border-radius: var(--radius-full);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
   background: var(--bg-sky-soft);
   border: 1.5px solid var(--accent-blue-soft);
   color: var(--accent-blue-dark);
-  font-size: 0.78rem;
-  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: all 0.2s ease;
 }
 .btn-back-intro:hover {
   background: var(--accent-blue-dark);
   color: #fff;
-  transform: translateY(-1px);
+  transform: translateX(-2px) scale(1.06);
+  box-shadow: 0 4px 12px var(--accent-sky-glow);
 }
 
 .btn-icon-round {
@@ -499,7 +510,7 @@ img { max-width: 100%; display: block; }
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.6rem 1.1rem;
+  padding: 0.6rem 1.05rem;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   font-size: 0.86rem;
   font-weight: 700;
@@ -509,9 +520,31 @@ img { max-width: 100%; display: block; }
   border-bottom: 3px solid transparent;
 }
 
+.tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
 .tab-btn:hover {
   color: var(--accent-blue-dark);
   background: rgba(56, 189, 248, 0.08);
+}
+
+.tab-btn:hover .tab-icon,
+.tab-btn.active .tab-icon {
+  transform: scale(1.12);
+}
+
+.tab-btn[data-tab="encantan"]:hover .tab-icon-heart,
+.tab-btn[data-tab="encantan"].active .tab-icon-heart {
+  color: var(--accent-pink);
+}
+
+.tab-btn[data-tab="encantan"].active .tab-icon-heart svg {
+  fill: rgba(244, 63, 94, 0.18);
 }
 
 .tab-btn.active {
@@ -1046,7 +1079,36 @@ img { max-width: 100%; display: block; }
 }
 
 .dock-track-info { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-.dock-cover { width: 44px; height: 44px; border-radius: var(--radius-sm); overflow: hidden; flex-shrink: 0; background: var(--bg-sky-soft); }
+.dock-cover {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg-sky-soft);
+  cursor: pointer;
+  border: 2px solid rgba(56, 189, 248, 0.85);
+  box-shadow:
+    0 4px 14px rgba(2, 132, 199, 0.42),
+    0 0 14px rgba(56, 189, 248, 0.58);
+  animation: dockCoverBounce 2.2s ease-in-out infinite;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+.dock-cover:hover,
+.dock-cover:focus-visible {
+  animation-play-state: paused;
+  transform: translateY(-3px) scale(1.07);
+  box-shadow:
+    0 6px 20px rgba(2, 132, 199, 0.56),
+    0 0 20px rgba(56, 189, 248, 0.82);
+  outline: none;
+}
+@keyframes dockCoverBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45%      { transform: translateY(-4px) scale(1.03); }
+  65%      { transform: translateY(0) scale(0.99); }
+  80%      { transform: translateY(-1.5px) scale(1.01); }
+}
 .dock-cover img { width: 100%; height: 100%; object-fit: cover; }
 .dock-text { min-width: 0; }
 .dock-title { font-size: 0.88rem; font-weight: 800; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1084,10 +1146,50 @@ img { max-width: 100%; display: block; }
   border-radius: 10px; width: 0%;
 }
 
-.dock-right { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
-.dock-volume-wrap { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.dock-right { display: flex; align-items: center; justify-content: flex-end; gap: 0.55rem; }
+.dock-volume-wrap { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }
+.btn-dock-volume,
+.btn-expanded-mute {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--accent-blue-dark);
+  background: transparent;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.btn-dock-volume:hover,
+.btn-expanded-mute:hover {
+  background: var(--bg-sky-soft);
+  transform: scale(1.08);
+}
+.btn-dock-volume.is-muted,
+.btn-expanded-mute.is-muted {
+  color: var(--accent-pink);
+  background: rgba(244, 63, 94, 0.12);
+}
 .dock-volume-bar { width: 68px; height: 5px; background: var(--bg-sky-soft); border-radius: 10px; cursor: pointer; }
 .dock-volume-fill { height: 100%; background: var(--accent-blue-dark); border-radius: 10px; width: 90%; }
+
+.btn-dock-fav {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-sky-soft);
+  color: var(--text-muted);
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.btn-dock-fav:hover {
+  color: var(--accent-pink);
+  background: rgba(244, 63, 94, 0.12);
+  transform: scale(1.1);
+}
+.btn-dock-fav.active {
+  color: var(--accent-pink);
+  background: rgba(244, 63, 94, 0.14);
+}
 
 .btn-dock-float {
   width: 34px; height: 34px;
@@ -1095,12 +1197,12 @@ img { max-width: 100%; display: block; }
   display: flex; align-items: center; justify-content: center;
   background: var(--bg-sky-soft);
   color: var(--accent-blue-dark);
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 .btn-dock-float:hover {
   background: var(--accent-blue);
   color: #fff;
-  transform: scale(1.1) rotate(12deg);
+  transform: scale(1.1) translate(1px, -1px);
 }
 
 .btn-dock-expand {
@@ -1563,6 +1665,10 @@ img { max-width: 100%; display: block; }
   .dock-volume-wrap,
   .btn-dock-float {
     display: none;
+  }
+  .btn-dock-fav {
+    width: 32px;
+    height: 32px;
   }
   .btn-dock-expand {
     width: 36px;

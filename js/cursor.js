@@ -130,6 +130,42 @@
     </svg>
   `;
 
+  // Conejo blanco estilo sticker posicionado arriba de la zanahoria
+  const RABBIT_SVG = `
+    <svg viewBox="0 0 64 60" width="38" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Oreja izquierda -->
+      <path d="M22 25 C17 12, 19 3, 25 3 C30 3, 31 13, 29 24 Z"
+            fill="#ffffff" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M23.5 21 C21.5 13, 22.5 7, 25.5 7 C27.5 7, 28 13, 26.8 20 Z"
+            fill="#fbcfe8"/>
+      <!-- Oreja derecha -->
+      <path d="M42 25 C47 12, 45 3, 39 3 C34 3, 33 13, 35 24 Z"
+            fill="#ffffff" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M40.5 21 C42.5 13, 41.5 7, 38.5 7 C36.5 7, 36 13, 37.2 20 Z"
+            fill="#fbcfe8"/>
+      <!-- Cabeza redonda -->
+      <ellipse cx="32" cy="36" rx="18" ry="15"
+               fill="#ffffff" stroke="#0f172a" stroke-width="3.2"/>
+      <!-- Mejillas rosadas -->
+      <ellipse cx="20.5" cy="39" rx="3.4" ry="2.2" fill="#fda4af" opacity="0.8"/>
+      <ellipse cx="43.5" cy="39" rx="3.4" ry="2.2" fill="#fda4af" opacity="0.8"/>
+      <!-- Ojos con brillo -->
+      <circle cx="24.5" cy="34.5" r="2.7" fill="#0f172a"/>
+      <circle cx="23.7" cy="33.6" r="0.9" fill="#ffffff"/>
+      <circle cx="39.5" cy="34.5" r="2.7" fill="#0f172a"/>
+      <circle cx="38.7" cy="33.6" r="0.9" fill="#ffffff"/>
+      <!-- Nariz y boquita -->
+      <polygon points="32,37 29.8,39.8 34.2,39.8" fill="#fb7185"/>
+      <path d="M28.5 41.5 Q30.2 43.8 32 41.5 Q33.8 43.8 35.5 41.5"
+            stroke="#0f172a" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <!-- Patitas delanteras -->
+      <ellipse cx="23" cy="51.5" rx="4.8" ry="3.6"
+               fill="#ffffff" stroke="#0f172a" stroke-width="2.8"/>
+      <ellipse cx="41" cy="51.5" rx="4.8" ry="3.6"
+               fill="#ffffff" stroke="#0f172a" stroke-width="2.8"/>
+    </svg>
+  `;
+
   // Crear DOM del cursor
   const cursorContainer = document.createElement('div');
   cursorContainer.className = 'carrot-cursor-container';
@@ -138,10 +174,18 @@
   const cursorGraphic = document.createElement('div');
   cursorGraphic.className = 'carrot-cursor-graphic';
 
+  const rabbitWrap = document.createElement('div');
+  rabbitWrap.className = 'cursor-rabbit';
+  const rabbitInner = document.createElement('div');
+  rabbitInner.className = 'cursor-rabbit-inner';
+  rabbitInner.innerHTML = RABBIT_SVG;
+  rabbitWrap.appendChild(rabbitInner);
+
   const cursorInner = document.createElement('div');
   cursorInner.className = 'carrot-cursor-inner';
   cursorInner.innerHTML = SVGS.state0;
 
+  cursorGraphic.appendChild(rabbitWrap);
   cursorGraphic.appendChild(cursorInner);
   cursorContainer.appendChild(cursorGraphic);
   document.body.appendChild(cursorContainer);
@@ -187,12 +231,14 @@
   document.addEventListener('mouseover', (e) => {
     if (e.target && e.target.closest && e.target.closest(interactiveSelectors)) {
       cursorInner.classList.add('is-hovering');
+      rabbitInner.classList.add('is-hovering');
     }
   }, { passive: true });
 
   document.addEventListener('mouseout', (e) => {
     if (e.target && e.target.closest && e.target.closest(interactiveSelectors)) {
       cursorInner.classList.remove('is-hovering');
+      rabbitInner.classList.remove('is-hovering');
     }
   }, { passive: true });
 
@@ -241,10 +287,30 @@
     setTimeout(() => clone.remove(), 880);
   }
 
+  let lastJumpTime = 0;
+  let jumpTimeout = null;
+  function triggerRabbitJump() {
+    const now = performance.now();
+    if (now - lastJumpTime < 90) return;
+    lastJumpTime = now;
+    clearTimeout(jumpTimeout);
+    rabbitInner.classList.remove('is-jumping');
+    void rabbitInner.offsetWidth;
+    rabbitInner.classList.add('is-jumping');
+    jumpTimeout = setTimeout(() => rabbitInner.classList.remove('is-jumping'), 470);
+  }
+
+  // Salto inmediato del conejo al presionar
+  window.addEventListener('pointerdown', () => {
+    triggerRabbitJump();
+  }, { passive: true });
+
   // Ciclo de 4 fases al hacer clic
   window.addEventListener('click', (e) => {
     const clickX = e.clientX || mouseX;
     const clickY = e.clientY || mouseY;
+
+    triggerRabbitJump();
 
     if (window.soundFX && typeof window.soundFX.playCrunch === 'function') {
       window.soundFX.playCrunch();

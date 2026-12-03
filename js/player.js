@@ -17,6 +17,8 @@ class MiloPlayer {
     this.time    = 0;
     this.dur     = 166;
     this.vol     = 90;
+    this.muted   = false;
+    this._prevVol = 90;
     this.shuffle = false;
     this.repeat  = false;
     this.favs    = this._loadFavs();
@@ -37,6 +39,7 @@ class MiloPlayer {
     this._initLocalAudio();
     this._initYT();
     this._bindAll();
+    this._updateVolumeUI();
     this._initDraggable();
 
     // Preparar datos de la primera canción sin mostrar el reproductor hasta que el usuario elija una
@@ -91,6 +94,7 @@ class MiloPlayer {
 
     // Dock
     this.dock         = $('playerDock');
+    this.dockCover    = $('dockCover');
     this.dockCoverImg = $('dockCoverImg');
     this.dockTitle    = $('dockTitle');
     this.dockArtist   = $('dockArtist');
@@ -100,9 +104,11 @@ class MiloPlayer {
     this.dockProgress = $('dockProgressFill');
     this.dockCurrent  = $('dockCurrent');
     this.dockTotal    = $('dockTotal');
+    this.btnDockMute  = $('btnDockMute');
     this.dockVolFill  = $('dockVolumeFill');
     this.dockVolumeBar= $('dockVolumeBar');
     this.dockProgressBar = $('dockProgressBar');
+    this.dockFavBtn   = $('dockFavBtn');
     this.btnDockFloat = $('btnDockToFloat');
     this.btnDockExpand= $('btnDockExpand');
 
@@ -139,6 +145,7 @@ class MiloPlayer {
     this.expandedProgBar  = $('expandedProgressBar');
     this.expandedCurrent  = $('expandedCurrent');
     this.expandedTotal    = $('expandedTotal');
+    this.btnExpandedMute  = $('btnExpandedMute');
     this.expandedVolBar   = $('expandedVolumeBar');
     this.expandedVolFill  = $('expandedVolumeFill');
     this.btnExpandClose   = $('btnExpandedClose');
@@ -200,7 +207,13 @@ class MiloPlayer {
         events: {
           onReady: () => {
             this.ytReady = true;
-            this.ytPlayer.setVolume(this.vol);
+            if (this.muted || this.vol === 0) {
+              this.ytPlayer.mute();
+              this.ytPlayer.setVolume(0);
+            } else {
+              this.ytPlayer.unMute();
+              this.ytPlayer.setVolume(this.vol);
+            }
             if (this.playing) {
               this.ytPlayer.playVideo();
             }
@@ -507,16 +520,73 @@ class MiloPlayer {
     this._updateProgress();
   }
 
-  setVolume(pct) {
-    this.vol = Math.max(0, Math.min(100, pct));
+  toggleMute() {
+    if (this.muted || this.vol === 0) {
+      const restoreVol = this._prevVol > 0 ? this._prevVol : 90;
+      this.muted = false;
+      this.setVolume(restoreVol, true);
+    } else {
+      this._prevVol = this.vol > 0 ? this.vol : 90;
+      this.muted = true;
+      this.setVolume(0, true);
+    }
+    if (window.soundFX?.playPop) window.soundFX.playPop(this.muted ? 360 : 620);
+  }
+
+  setVolume(pct, fromMuteToggle = false) {
+    const clamped = Math.max(0, Math.min(100, pct));
+    if (!fromMuteToggle) {
+      if (clamped > 0) {
+        this.muted = false;
+        this._prevVol = clamped;
+      } else {
+        this.muted = true;
+      }
+    }
+    this.vol = clamped;
     this.audioEl.volume = this.vol / 100;
+    this.audioEl.muted = this.muted || this.vol === 0;
     if (this.ytReady && this.ytPlayer) {
       try {
-        this.ytPlayer.setVolume(this.vol);
+        if (this.muted || this.vol === 0) {
+          this.ytPlayer.mute();
+          this.ytPlayer.setVolume(0);
+        } else {
+          this.ytPlayer.unMute();
+          this.ytPlayer.setVolume(this.vol);
+        }
       } catch(e) {}
     }
     if (this.dockVolFill) this.dockVolFill.style.width = this.vol + '%';
     if (this.expandedVolFill) this.expandedVolFill.style.width = this.vol + '%';
+    this._updateVolumeUI();
+  }
+
+  _getVolumeIconSVG(vol, isMuted) {
+    if (isMuted || vol === 0) {
+      return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`;
+    }
+    if (vol <= 50) {
+      return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
+    }
+    return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+  }
+
+  _updateVolumeUI() {
+    const isMuted = this.muted || this.vol === 0;
+    const svg = this._getVolumeIconSVG(this.vol, isMuted);
+    if (this.btnDockMute) {
+      this.btnDockMute.innerHTML = svg;
+      this.btnDockMute.classList.toggle('is-muted', isMuted);
+      this.btnDockMute.setAttribute('aria-pressed', String(isMuted));
+      this.btnDockMute.title = isMuted ? 'Activar volumen' : 'Silenciar volumen';
+    }
+    if (this.btnExpandedMute) {
+      this.btnExpandedMute.innerHTML = svg;
+      this.btnExpandedMute.classList.toggle('is-muted', isMuted);
+      this.btnExpandedMute.setAttribute('aria-pressed', String(isMuted));
+      this.btnExpandedMute.title = isMuted ? 'Activar volumen' : 'Silenciar volumen';
+    }
   }
 
   _onEnded() {
@@ -808,7 +878,7 @@ class MiloPlayer {
   }
 
   /* ===== Modos del reproductor ===== */
-  setMode(mode) {
+  setMode(mode, showLyrics = false) {
     this.mode = mode;
 
     if (mode === 'dock') {
@@ -822,7 +892,7 @@ class MiloPlayer {
     } else if (mode === 'expanded') {
       if (this.floating) this.floating.classList.remove('active');
       if (this.expanded) this.expanded.classList.add('active');
-      this.flipCard(false);
+      this.flipCard(Boolean(showLyrics));
     }
   }
 
@@ -856,6 +926,14 @@ class MiloPlayer {
     if (this.expandedFav) {
       this.expandedFav.textContent = isFav ? '❤️' : '♥';
       this.expandedFav.classList.toggle('active', isFav);
+    }
+    if (this.dockFavBtn) {
+      this.dockFavBtn.classList.toggle('active', isFav);
+      this.dockFavBtn.setAttribute('aria-pressed', String(isFav));
+      this.dockFavBtn.title = isFav ? 'Quitar de Me Encantan' : 'Agregar a Me Encantan';
+      this.dockFavBtn.innerHTML = isFav
+        ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`
+        : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`;
     }
   }
 
@@ -931,6 +1009,31 @@ class MiloPlayer {
     this.dockPlayBtn?.addEventListener('click',   () => this.togglePlay());
     this.dockPrev?.addEventListener('click',      () => this.prev());
     this.dockNext?.addEventListener('click',      () => this.next());
+    this.btnDockMute?.addEventListener('click',   () => this.toggleMute());
+    this.dockFavBtn?.addEventListener('click',    () => {
+      const id = this.songs[this.index]?.id;
+      this.toggleFav(id);
+      if (id) {
+        const isFav = this.favs.has(id);
+        if (isFav && window.soundFX?.playChime) window.soundFX.playChime();
+        else if (window.soundFX?.playPop) window.soundFX.playPop(480);
+        if (window.showToast) {
+          window.showToast(isFav ? '¡Añadida a Me Encantan! ❤️' : 'Quitada de Me Encantan', isFav ? 'success' : 'info');
+        }
+      }
+    });
+    const openLyricsFromDock = () => {
+      if (!this.songs[this.index]) return;
+      if (window.soundFX?.playFlip) window.soundFX.playFlip();
+      this.setMode('expanded', true);
+    };
+    this.dockCover?.addEventListener('click', openLyricsFromDock);
+    this.dockCover?.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openLyricsFromDock();
+      }
+    });
     this.btnDockFloat?.addEventListener('click',  () => this.setMode('floating'));
     this.btnDockExpand?.addEventListener('click', () => this.setMode('expanded'));
     this._bindProgressClick(this.dockProgressBar, s => this.seekTo(s));
@@ -978,6 +1081,7 @@ class MiloPlayer {
     this.btnFlipToKaraoke?.addEventListener('click',() => this.flipCard(true));
     this.btnFlipBack?.addEventListener('click',     () => this.flipCard(false));
     this.expandedDisk?.addEventListener('click',    () => this.flipCard(!this.flipped));
+    this.btnExpandedMute?.addEventListener('click', () => this.toggleMute());
     this._bindProgressClick(this.expandedProgBar, s => this.seekTo(s));
     this._bindVolumeClick(this.expandedVolBar);
 
