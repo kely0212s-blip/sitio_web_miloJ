@@ -88,6 +88,39 @@
     </svg>
   `;
 
+  const TRIVIA_DIFFICULTIES = {
+    easy: {
+      id: 'easy',
+      label: 'Fácil',
+      emoji: '🌱',
+      seconds: 20,
+      points: 10,
+      streakBonus: 5,
+      penalty: 0,
+      desc: '20 s por pregunta · Ritmo tranquilo · +10 pts por acierto'
+    },
+    medium: {
+      id: 'medium',
+      label: 'Medio',
+      emoji: '⚡',
+      seconds: 12,
+      points: 15,
+      streakBonus: 5,
+      penalty: 0,
+      desc: '12 s por pregunta · Ritmo moderado · +15 pts por acierto'
+    },
+    hard: {
+      id: 'hard',
+      label: 'Difícil',
+      emoji: '🔥',
+      seconds: 7,
+      points: 20,
+      streakBonus: 10,
+      penalty: 5,
+      desc: '7 s por pregunta · Desafío veloz · +20 pts (o -5 si fallas/se agota)'
+    }
+  };
+
   class MiloArcadeController {
     constructor(rootEl) {
       this.root = rootEl;
@@ -109,6 +142,8 @@
 
       // Estado Trivia
       this.triviaState = null;
+      this.triviaTimerId = null;
+      this.selectedTriviaDifficulty = 'medium';
 
       this.renderShell();
       this._bindGlobalEvents();
@@ -180,6 +215,9 @@
           } else {
             this._stopGameMusic();
           }
+          this._pauseTriviaTimer();
+        } else if (this.screen === 'trivia' && this.triviaState && !this.triviaState.answered) {
+          this._resumeTriviaTimer();
         }
       });
 
@@ -307,6 +345,7 @@
        ================================================================= */
     showMenu() {
       this._stopCatchLoop();
+      this._stopTriviaTimer();
       this._stopGameMusic();
       this.screen = 'menu';
       const sprite = this._getSpriteInfo();
@@ -413,6 +452,7 @@
        ================================================================= */
     openCatchGame() {
       this._stopCatchLoop();
+      this._stopTriviaTimer();
       this.screen = 'catch';
       const sprite = this._getSpriteInfo();
 
@@ -423,11 +463,11 @@
             <div class="arcade-topbar-title">🎵 Atrapa Notas</div>
             <div class="arcade-topbar-actions">
               <button class="btn-arcade-sfx" data-sfx-toggle></button>
-              <button class="btn-arcade-pause" id="btnCatchPause" title="Pausar / Reanudar">⏸</button>
+              <button class="btn-arcade-pause" id="btnCatchPause" title="Pausar / Reanudar" style="display:none;">⏸ Pausar</button>
             </div>
           </div>
 
-          <div class="catch-hud">
+          <div class="catch-hud catch-hud-5">
             <div class="hud-pill">
               <span class="hud-label">PUNTOS</span>
               <strong id="catchScoreVal">0</strong>
@@ -435,6 +475,10 @@
             <div class="hud-pill">
               <span class="hud-label">NIVEL</span>
               <strong id="catchLevelVal">1</strong>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-label">TIEMPO</span>
+              <strong id="catchTimeVal">0:00</strong>
             </div>
             <div class="hud-pill">
               <span class="hud-label">RÉCORD</span>
@@ -496,6 +540,7 @@
         notesCaught: 0,
         vinylsCaught: 0,
         elapsed: 0,
+        lastDisplayedSec: -1,
         spawnTimer: 0,
         invulnTimer: 0,
         shakeTimer: 0,
@@ -648,9 +693,14 @@
 
       st.overlay.classList.remove('active');
       this._setTouchPadVisible(true);
+      st.lastDisplayedSec = -1;
       this._updateCatchHUD();
       const pauseBtn = this.stage.querySelector('#btnCatchPause');
-      if (pauseBtn) pauseBtn.textContent = '⏸';
+      if (pauseBtn) {
+        pauseBtn.style.display = 'inline-flex';
+        pauseBtn.textContent = '⏸ Pausar';
+        pauseBtn.classList.remove('is-paused');
+      }
 
       this._startGameMusic();
       if (window.soundFX?.playPop) window.soundFX.playPop(700);
@@ -689,12 +739,15 @@
       this._pauseGameMusic();
       this._setTouchPadVisible(false);
       const pauseBtn = this.stage.querySelector('#btnCatchPause');
-      if (pauseBtn) pauseBtn.textContent = '▶';
+      if (pauseBtn) {
+        pauseBtn.textContent = '▶ Reanudar';
+        pauseBtn.classList.add('is-paused');
+      }
       st.overlayCard.innerHTML = `
         <h3>Juego en pausa</h3>
-        <p class="catch-controls-hint">Tu reproductor principal sigue sonando sin interrupciones.</p>
+        <p class="catch-controls-hint">Notas, obstáculos, temporizador y música del juego en pausa.<br />Tu reproductor principal sigue sonando sin interrupciones.</p>
         <div class="overlay-actions">
-          <button class="btn-play-game" id="btnCatchResume">▶ Continuar</button>
+          <button class="btn-play-game" id="btnCatchResume">▶ Reanudar</button>
           <button class="btn-secondary-arcade" id="btnCatchQuit">← Volver al Menú</button>
         </div>
       `;
@@ -713,8 +766,18 @@
       this._setTouchPadVisible(true);
       this._resumeGameMusic();
       const pauseBtn = this.stage.querySelector('#btnCatchPause');
-      if (pauseBtn) pauseBtn.textContent = '⏸';
+      if (pauseBtn) {
+        pauseBtn.textContent = '⏸ Pausar';
+        pauseBtn.classList.remove('is-paused');
+      }
       if (window.soundFX?.playPop) window.soundFX.playPop(620);
+    }
+
+    _formatCatchTime(seconds) {
+      const total = Math.max(0, Math.floor(seconds || 0));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
     }
 
     _updateCatchHUD() {
@@ -722,12 +785,14 @@
       if (!st) return;
       const scoreEl = this.stage.querySelector('#catchScoreVal');
       const levelEl = this.stage.querySelector('#catchLevelVal');
+      const timeEl = this.stage.querySelector('#catchTimeVal');
       const bestEl = this.stage.querySelector('#catchBestVal');
       const livesEl = this.stage.querySelector('#catchLivesVal');
 
       const level = 1 + Math.floor(st.score / 100);
       if (scoreEl) scoreEl.textContent = String(st.score);
       if (levelEl) levelEl.textContent = String(level);
+      if (timeEl) timeEl.textContent = this._formatCatchTime(st.elapsed);
       if (bestEl) bestEl.textContent = String(Math.max(this.progress.catch.bestScore, st.score));
       if (livesEl) {
         livesEl.textContent = '❤️'.repeat(Math.max(0, st.lives)) + '🖤'.repeat(Math.max(0, 3 - st.lives));
@@ -803,6 +868,12 @@
     _updateCatchLogic(dt) {
       const st = this.catchState;
       st.elapsed += dt;
+      const currentSec = Math.floor(st.elapsed);
+      if (currentSec !== st.lastDisplayedSec) {
+        st.lastDisplayedSec = currentSec;
+        const timeEl = this.stage.querySelector('#catchTimeVal');
+        if (timeEl) timeEl.textContent = this._formatCatchTime(st.elapsed);
+      }
       if (st.invulnTimer > 0) st.invulnTimer = Math.max(0, st.invulnTimer - dt);
       if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
       if (st.player.bounce > 0) st.player.bounce = Math.max(0, st.player.bounce - dt * 5);
@@ -930,6 +1001,11 @@
       this._stopCatchLoop();
       this._stopGameMusic();
       this._setTouchPadVisible(false);
+      const pauseBtn = this.stage.querySelector('#btnCatchPause');
+      if (pauseBtn) {
+        pauseBtn.style.display = 'none';
+        pauseBtn.classList.remove('is-paused');
+      }
       if (window.soundFX?.playGameOver) window.soundFX.playGameOver();
 
       const prevBest = this.progress.catch.bestScore;
@@ -1282,12 +1358,90 @@
     }
 
     /* =================================================================
-       MINIJUEGO 2: TRIVIA MILO J (10 PREGUNTAS · FEEDBACK INMEDIATO)
+       MINIJUEGO 2: TRIVIA MILO J (DIFICULTAD + TEMPORIZADOR + 10 PREGUNTAS)
        ================================================================= */
     openTriviaGame() {
       this._stopCatchLoop();
+      this._stopTriviaTimer();
       this.screen = 'trivia';
 
+      const sprite = this._getSpriteInfo();
+      const diffs = Object.values(TRIVIA_DIFFICULTIES);
+
+      this.stage.innerHTML = `
+        <div class="arcade-game-shell trivia-shell">
+          <div class="arcade-topbar">
+            <button class="btn-arcade-back" id="btnTriviaBack">← Menú</button>
+            <div class="arcade-topbar-title">🧠 Trivia Milo&nbsp;J</div>
+            <div class="arcade-topbar-actions">
+              <button class="btn-arcade-sfx" data-sfx-toggle></button>
+            </div>
+          </div>
+
+          <div class="trivia-setup-card">
+            <div class="trivia-setup-head">
+              <div class="overlay-char-wrap ${sprite.isOpaqueRect ? 'is-circular-badge' : 'is-cutout'}">
+                <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
+              </div>
+              <div>
+                <h3>Elige la dificultad</h3>
+                <p>10 preguntas por partida · Cada nivel ajusta el tiempo límite y los puntos</p>
+              </div>
+            </div>
+
+            <div class="trivia-diff-grid" role="radiogroup" aria-label="Dificultad de la Trivia">
+              ${diffs.map(d => `
+                <button
+                  type="button"
+                  class="trivia-diff-card ${this.selectedTriviaDifficulty === d.id ? 'is-selected' : ''}"
+                  data-diff="${d.id}"
+                  aria-pressed="${this.selectedTriviaDifficulty === d.id ? 'true' : 'false'}"
+                >
+                  <div class="diff-top-row">
+                    <span class="diff-name">${d.emoji} ${d.label}</span>
+                    <span class="diff-time-badge">⏱ ${d.seconds}s</span>
+                  </div>
+                  <p class="diff-desc">${d.desc}</p>
+                </button>
+              `).join('')}
+            </div>
+
+            <button class="btn-play-game" id="btnTriviaStart">▶ Empezar Trivia</button>
+          </div>
+        </div>
+      `;
+
+      this._updateSfxButtons();
+
+      this.stage.querySelector('#btnTriviaBack')?.addEventListener('click', () => {
+        if (window.soundFX?.playPop) window.soundFX.playPop(480);
+        this.showMenu();
+      });
+      this.stage.querySelector('[data-sfx-toggle]')?.addEventListener('click', () => this._toggleSfxMute());
+
+      this.stage.querySelectorAll('.trivia-diff-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const diffId = card.getAttribute('data-diff');
+          if (!TRIVIA_DIFFICULTIES[diffId]) return;
+          this.selectedTriviaDifficulty = diffId;
+          if (window.soundFX?.playPop) window.soundFX.playPop(580);
+          this.stage.querySelectorAll('.trivia-diff-card').forEach(c => {
+            const active = c.getAttribute('data-diff') === diffId;
+            c.classList.toggle('is-selected', active);
+            c.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+        });
+      });
+
+      this.stage.querySelector('#btnTriviaStart')?.addEventListener('click', () => {
+        if (window.soundFX?.playPop) window.soundFX.playPop(680);
+        this._startTriviaMatch();
+      });
+    }
+
+    _startTriviaMatch() {
+      this._stopTriviaTimer();
+      const diff = TRIVIA_DIFFICULTIES[this.selectedTriviaDifficulty] || TRIVIA_DIFFICULTIES.medium;
       const bank = window.TRIVIA_DATA || [];
       const selected = shuffleArray(bank).slice(0, 10).map(q => {
         const indexedOptions = q.options.map((text, idx) => ({
@@ -1302,14 +1456,85 @@
 
       this.triviaState = {
         questions: selected,
+        difficulty: diff,
         currentIdx: 0,
         score: 0,
         correctCount: 0,
+        timedOutCount: 0,
         streak: 0,
-        answered: false
+        answered: false,
+        timeLeft: diff.seconds,
+        deadline: 0
       };
 
       this._renderTriviaQuestion();
+    }
+
+    _stopTriviaTimer() {
+      if (this.triviaTimerId) {
+        clearInterval(this.triviaTimerId);
+        this.triviaTimerId = null;
+      }
+    }
+
+    _pauseTriviaTimer() {
+      const ts = this.triviaState;
+      if (!ts || ts.answered || !this.triviaTimerId) return;
+      ts.timeLeft = Math.max(0, (ts.deadline - Date.now()) / 1000);
+      this._stopTriviaTimer();
+    }
+
+    _resumeTriviaTimer() {
+      const ts = this.triviaState;
+      if (!ts || ts.answered || this.triviaTimerId || ts.timeLeft <= 0) return;
+      this._startTriviaTimer();
+    }
+
+    _startTriviaTimer() {
+      this._stopTriviaTimer();
+      const ts = this.triviaState;
+      if (!ts || ts.answered) return;
+
+      ts.deadline = Date.now() + ts.timeLeft * 1000;
+      this._updateTriviaTimerUI();
+
+      this.triviaTimerId = setInterval(() => {
+        if (!this.triviaState || this.triviaState.answered) {
+          this._stopTriviaTimer();
+          return;
+        }
+        ts.timeLeft = Math.max(0, (ts.deadline - Date.now()) / 1000);
+        this._updateTriviaTimerUI();
+        if (ts.timeLeft <= 0) {
+          this._handleTriviaTimeout();
+        }
+      }, 100);
+    }
+
+    _updateTriviaTimerUI() {
+      const ts = this.triviaState;
+      if (!ts) return;
+      const maxSec = ts.difficulty.seconds;
+      const ratio = maxSec > 0 ? Math.max(0, Math.min(1, ts.timeLeft / maxSec)) : 0;
+      const secsShown = Math.max(0, Math.ceil(ts.timeLeft));
+
+      const pill = this.stage.querySelector('#triviaTimerPill');
+      const valEl = this.stage.querySelector('#triviaTimerVal');
+      const fillEl = this.stage.querySelector('#triviaTimerFill');
+
+      if (valEl) valEl.textContent = `${secsShown}s`;
+      if (fillEl) fillEl.style.width = `${(ratio * 100).toFixed(1)}%`;
+
+      const isDanger = ts.timeLeft <= 3.2;
+      const isWarning = !isDanger && ratio <= 0.45;
+      if (pill) {
+        pill.classList.toggle('is-warning', isWarning);
+        pill.classList.toggle('is-danger', isDanger);
+      }
+      if (fillEl) {
+        fillEl.classList.toggle('is-warning', isWarning);
+        fillEl.classList.toggle('is-danger', isDanger);
+      }
     }
 
     _renderTriviaQuestion() {
@@ -1319,28 +1544,37 @@
         return;
       }
 
+      ts.timeLeft = ts.difficulty.seconds;
       const q = ts.questions[ts.currentIdx];
       const total = ts.questions.length;
       const pct = ((ts.currentIdx + (ts.answered ? 1 : 0)) / total) * 100;
       const sprite = this._getSpriteInfo();
       const letters = ['A', 'B', 'C', 'D'];
+      const diff = ts.difficulty;
 
       this.stage.innerHTML = `
         <div class="arcade-game-shell trivia-shell">
           <div class="arcade-topbar">
             <button class="btn-arcade-back" id="btnTriviaBack">← Menú</button>
-            <div class="arcade-topbar-title">🧠 Trivia Milo J</div>
+            <div class="arcade-topbar-title">🧠 Trivia Milo&nbsp;J</div>
             <div class="arcade-topbar-actions">
               <button class="btn-arcade-sfx" data-sfx-toggle></button>
             </div>
           </div>
 
           <div class="trivia-progress-row">
-            <span>Pregunta <strong>${ts.currentIdx + 1}</strong> de <strong>${total}</strong></span>
+            <span>Pregunta <strong>${ts.currentIdx + 1}</strong> de <strong>${total}</strong> · <span class="trivia-diff-pill diff-${diff.id}">${diff.emoji} ${diff.label}</span></span>
             <span>Puntaje: <strong id="triviaScoreVal">${ts.score} pts</strong> · Aciertos: <strong>${ts.correctCount}</strong>${ts.streak >= 2 ? ` · 🔥 Racha ${ts.streak}` : ''}</span>
           </div>
           <div class="trivia-progress-bar">
             <div class="trivia-progress-fill" style="width:${pct}%"></div>
+          </div>
+
+          <div class="trivia-timer-row">
+            <span class="trivia-timer-pill" id="triviaTimerPill">⏱ <strong id="triviaTimerVal">${diff.seconds}s</strong></span>
+            <div class="trivia-timer-bar">
+              <div class="trivia-timer-fill" id="triviaTimerFill" style="width:100%"></div>
+            </div>
           </div>
 
           <div class="trivia-card">
@@ -1376,6 +1610,7 @@
       this._updateSfxButtons();
 
       this.stage.querySelector('#btnTriviaBack')?.addEventListener('click', () => {
+        this._stopTriviaTimer();
         if (window.soundFX?.playPop) window.soundFX.playPop(480);
         this.showMenu();
       });
@@ -1399,25 +1634,35 @@
           this._renderTriviaQuestion();
         }
       });
+
+      this._startTriviaTimer();
     }
 
     _handleTriviaAnswer(chosenIdx) {
       const ts = this.triviaState;
+      if (!ts || ts.answered) return;
+      this._stopTriviaTimer();
       const q = ts.questions[ts.currentIdx];
+      const diff = ts.difficulty;
       ts.answered = true;
 
       const chosen = q.shuffledOptions[chosenIdx];
       const isCorrect = !!chosen?.isCorrect;
 
       let gained = 0;
+      let penalty = 0;
       if (isCorrect) {
         ts.streak += 1;
         ts.correctCount += 1;
-        gained = ts.streak >= 2 ? 15 : 10;
+        gained = diff.points + (ts.streak >= 2 ? diff.streakBonus : 0);
         ts.score += gained;
         if (window.soundFX?.playCorrect) window.soundFX.playCorrect();
       } else {
         ts.streak = 0;
+        if (diff.penalty > 0) {
+          penalty = Math.min(ts.score, diff.penalty);
+          ts.score = Math.max(0, ts.score - diff.penalty);
+        }
         if (window.soundFX?.playWrong) window.soundFX.playWrong();
       }
 
@@ -1446,11 +1691,65 @@
       if (fb) {
         fb.style.display = 'block';
         fb.className = `trivia-feedback ${isCorrect ? 'fb-correct' : 'fb-wrong'}`;
+        const wrongMsg = penalty > 0 ? `❌ ¡Casi! -${penalty} pts (Modo Difícil)` : '❌ ¡Casi! Esa no era';
         fb.innerHTML = `
           <div class="fb-title">
             ${isCorrect
               ? `✅ ¡Correcto! +${gained} pts${ts.streak >= 2 ? ` (🔥 racha x${ts.streak})` : ''}`
-              : '❌ ¡Casi! Esa no era'}
+              : wrongMsg}
+          </div>
+          <p class="fb-exp">${q.explanation}</p>
+        `;
+      }
+
+      const nextWrap = this.stage.querySelector('#triviaNextWrap');
+      if (nextWrap) nextWrap.style.display = 'flex';
+    }
+
+    _handleTriviaTimeout() {
+      const ts = this.triviaState;
+      if (!ts || ts.answered) return;
+      this._stopTriviaTimer();
+      const q = ts.questions[ts.currentIdx];
+      const diff = ts.difficulty;
+      ts.answered = true;
+      ts.streak = 0;
+      ts.timedOutCount += 1;
+
+      let penalty = 0;
+      if (diff.penalty > 0) {
+        penalty = Math.min(ts.score, diff.penalty);
+        ts.score = Math.max(0, ts.score - diff.penalty);
+      }
+
+      if (window.soundFX?.playWrong) window.soundFX.playWrong();
+
+      const buttons = this.stage.querySelectorAll('.trivia-option-btn');
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        const opt = q.shuffledOptions[idx];
+        if (opt.isCorrect) {
+          btn.classList.add('is-correct');
+        } else {
+          btn.classList.add('is-dimmed');
+        }
+      });
+
+      const mascot = this.stage.querySelector('#triviaMascotReaction');
+      if (mascot) mascot.classList.add('react-sad');
+
+      const scoreEl = this.stage.querySelector('#triviaScoreVal');
+      if (scoreEl) scoreEl.textContent = `${ts.score} pts`;
+
+      const fb = this.stage.querySelector('#triviaFeedback');
+      if (fb) {
+        fb.style.display = 'block';
+        fb.className = 'trivia-feedback fb-wrong';
+        fb.innerHTML = `
+          <div class="fb-title">
+            ${penalty > 0
+              ? `⏰ ¡Se acabó el tiempo! -${penalty} pts`
+              : '⏰ ¡Se acabó el tiempo! +0 pts'}
           </div>
           <p class="fb-exp">${q.explanation}</p>
         `;
@@ -1461,8 +1760,10 @@
     }
 
     _finishTriviaMatch() {
+      this._stopTriviaTimer();
       const ts = this.triviaState;
       const total = ts.questions.length;
+      const diff = ts.difficulty || TRIVIA_DIFFICULTIES.medium;
       const prevBestScore = this.progress.trivia.bestScore;
       const isNewRecord = ts.score > prevBestScore || ts.correctCount > this.progress.trivia.bestCorrect;
 
@@ -1498,6 +1799,7 @@
               <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
             </div>
             ${isNewRecord ? '<div class="new-record-pill">🏆 ¡NUEVO RÉCORD EN TRIVIA!</div>' : ''}
+            <span class="trivia-diff-pill diff-${diff.id}">${diff.emoji} Dificultad ${diff.label}</span>
             <div class="results-rank">${rankTitle}</div>
             <h3>${ts.correctCount} de ${total} respuestas correctas</h3>
 
@@ -1536,6 +1838,7 @@
             <div class="gameover-breakdown">
               <span class="breakdown-inline-icon">${TROPHY_ICON_SVG(16)} Total acumulado: <strong>${this.progress.totalPoints} pts</strong></span>
               <span>🏆 Mejor puntaje: <strong>${this.progress.trivia.bestScore} pts</strong></span>
+              ${ts.timedOutCount > 0 ? `<span>⏰ Sin tiempo: <strong>${ts.timedOutCount}</strong></span>` : ''}
             </div>
             <div class="overlay-actions">
               <button class="btn-play-game" id="btnTriviaReplay">${REPLAY_ICON_SVG(18)}<span>Jugar otra Trivia</span></button>
