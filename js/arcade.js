@@ -397,16 +397,55 @@
       }
     }
 
+    _getCatchSongProgress(st) {
+      if (!st || !st.rhythmMode) {
+        return { current: st?.elapsed || 0, duration: 0, ratio: 0, pct: 0 };
+      }
+      if (st.finalProgress) {
+        return st.finalProgress;
+      }
+
+      const audio = this.gameAudio;
+      const isSameSong = audio && audio.getAttribute('data-song-id') === (st.song?.id || '');
+      const hasValidAudioDuration = !!(
+        audio &&
+        isSameSong &&
+        !st.songFailedToLoad &&
+        !audio.error &&
+        Number.isFinite(audio.duration) &&
+        audio.duration > 0
+      );
+
+      if (hasValidAudioDuration && (audio.currentTime > 0 || st.songCompleted)) {
+        const duration = audio.duration;
+        const current = st.songCompleted ? duration : Math.max(0, Math.min(duration, audio.currentTime || 0));
+        const pct = Math.max(0, Math.min(100, (current / duration) * 100));
+        return { current, duration, ratio: pct / 100, pct };
+      }
+
+      const fallbackDuration = (Number.isFinite(st.songDuration) && st.songDuration > 0)
+        ? st.songDuration
+        : this._getSongDurationSeconds(st.song);
+      const current = st.songCompleted
+        ? fallbackDuration
+        : Math.max(0, Math.min(fallbackDuration, st.elapsed || 0));
+      const pct = fallbackDuration > 0
+        ? Math.max(0, Math.min(100, (current / fallbackDuration) * 100))
+        : 0;
+      return { current, duration: fallbackDuration, ratio: pct / 100, pct };
+    }
+
     _getRhythmSnapshot(st) {
       const bpm = this._getSongBPM(st.song);
-      const dur = Math.max(1, st.songDuration || 160);
-      const progress = Math.max(0, Math.min(1, st.elapsed / dur));
+      const progressInfo = this._getCatchSongProgress(st);
+      const progress = progressInfo.ratio;
+      const currentTime = progressInfo.current;
       const profile = st.song ? this._energyProfileCache.get(st.song.id) : null;
 
       let energy = 0.5;
       let onset = 0;
       if (profile && profile.energy.length) {
-        const idx = Math.min(profile.energy.length - 1, Math.max(0, Math.floor(st.elapsed / profile.binSec)));
+        const idx = Math.min(profile.energy.length - 1, Math.max(0, Math.floor(currentTime / profile.binSec)));
         energy = profile.energy[idx];
         onset = profile.peaks[idx];
       } else {
@@ -417,7 +456,7 @@
         else if (progress < 0.70) energy = 0.52 + ((progress - 0.54) / 0.16) * 0.18;
         else if (progress < 0.92) energy = 0.84 + Math.sin(((progress - 0.70) / 0.22) * Math.PI) * 0.16;
         else energy = Math.max(0.22, 0.72 * (1 - (progress - 0.92) / 0.08));
-        const beatPos = (st.elapsed * (bpm / 60)) % 1;
+        const beatPos = (currentTime * (bpm / 60)) % 1;
         onset = beatPos < 0.22 ? 0.65 : 0.1;
       }
 
@@ -427,11 +466,13 @@
 
     _initGameAudioEvents() {
       if (!this.gameAudio) return;
-      this.gameAudio.addEventListener('loadedmetadata', () => {
-        if (this.catchState?.rhythmMode && this.gameAudio.duration && isFinite(this.gameAudio.duration) && this.gameAudio.duration > 1) {
+      const syncDuration = () => {
+        if (this.catchState?.rhythmMode && Number.isFinite(this.gameAudio.duration) && this.gameAudio.duration > 0) {
           this.catchState.songDuration = this.gameAudio.duration;
         }
-      });
+      };
+      this.gameAudio.addEventListener('loadedmetadata', syncDuration);
+      this.gameAudio.addEventListener('durationchange', syncDuration);
       this.gameAudio.addEventListener('ended', () => {
         const st = this.catchState;
         if (st && st.running && st.rhythmMode && !st.paused && st.lives >= 1) {
@@ -526,6 +567,7 @@
           this.catchState.rhythmMode = !!song;
           this.catchState.song = song;
           this.catchState.songDuration = song ? this._getSongDurationSeconds(song) : 0;
+          this.catchState.finalProgress = null;
           this.catchState.coverEntry = song ? this._getSongCoverEntry(song) : null;
           if (this.catchState.elapsed === 0) {
             this._updateCatchHUD();
@@ -549,9 +591,10 @@
       }
       try {
         this.gameAudio.loop = false;
-        if (this.gameAudio.getAttribute('data-song-id') !== song.id) {
+        if (this.gameAudio.getAttribute('data-song-id') !== song.id || this.gameAudio.error) {
           this.gameAudio.src = song.audioUrl;
           this.gameAudio.setAttribute('data-song-id', song.id);
+          this.gameAudio.load();
         }
         this.gameAudio.currentTime = 0;
         this.gameAudio.play().catch(() => {
@@ -801,6 +844,7 @@
         songDuration: initialSong ? this._getSongDurationSeconds(initialSong) : 0,
         songFailedToLoad: false,
         songCompleted: false,
+        finalProgress: null,
         lastSubBeat: -1,
         lastNoteLane: 2,
         lastRhythmSpawnTime: -1,
@@ -952,6 +996,7 @@
       st.songDuration = song ? this._getSongDurationSeconds(song) : 0;
       st.songFailedToLoad = false;
       st.songCompleted = false;
+      st.finalProgress = null;
       st.lastSubBeat = -1;
       st.lastNoteLane = 2;
       st.lastRhythmSpawnTime = -1;
@@ -1081,10 +1126,11 @@
 
       if (st.rhythmMode) {
         const snapshot = this._getRhythmSnapshot(st);
+        const progressInfo = this._getCatchSongProgress(st);
         if (levelLabelEl) levelLabelEl.textContent = 'RITMO';
         if (levelEl) levelEl.textContent = `x${snapshot.intensityLevel}`;
         if (timeEl) {
-          timeEl.textContent = `${this._formatCatchTime(st.elapsed)}/${this._formatCatchTime(st.songDuration)}`;
+          timeEl.textContent = `${this._formatCatchTime(progressInfo.current)}/${this._formatCatchTime(progressInfo.duration)}`;
         }
       } else {
         const level = 1 + Math.floor(st.score / 100);
@@ -1255,16 +1301,29 @@
       let rhythmSnapshot = null;
 
       if (st.rhythmMode) {
-        if (!st.songFailedToLoad && this.gameAudio && !this.gameAudio.paused && this.gameAudio.readyState >= 2) {
-          st.elapsed = Math.max(st.elapsed, this.gameAudio.currentTime || 0);
-          if (this.gameAudio.duration && isFinite(this.gameAudio.duration) && this.gameAudio.duration > 1) {
-            st.songDuration = this.gameAudio.duration;
+        const audio = this.gameAudio;
+        const isSameSong = audio && audio.getAttribute('data-song-id') === (st.song?.id || '');
+        const audioPlaying = !!(
+          audio &&
+          isSameSong &&
+          !st.songFailedToLoad &&
+          !audio.error &&
+          !audio.paused &&
+          audio.readyState >= 2 &&
+          audio.currentTime > 0
+        );
+
+        if (audioPlaying) {
+          st.elapsed = audio.currentTime;
+          if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            st.songDuration = audio.duration;
           }
         } else {
           st.elapsed += dt;
         }
 
-        if (st.songDuration > 0 && st.elapsed >= st.songDuration - 0.08) {
+        const progressInfo = this._getCatchSongProgress(st);
+        if (progressInfo.duration > 0 && progressInfo.current >= progressInfo.duration - 0.08) {
           if (st.lives >= 1) {
             this._completeRhythmVictory();
             return;
@@ -1279,7 +1338,8 @@
         st.elapsed += dt;
       }
 
-      const currentSec = Math.floor(st.elapsed);
+      const displayedTime = st.rhythmMode ? this._getCatchSongProgress(st).current : st.elapsed;
+      const currentSec = Math.floor(displayedTime);
       if (currentSec !== st.lastDisplayedSec) {
         st.lastDisplayedSec = currentSec;
         this._updateCatchHUD();
@@ -1414,6 +1474,15 @@
 
     _finishCatchMatch(isVictory = false) {
       const st = this.catchState;
+      const preStopProgress = st.rhythmMode
+        ? (isVictory
+            ? { current: st.songDuration || 1, duration: st.songDuration || 1, ratio: 1, pct: 100 }
+            : this._getCatchSongProgress(st))
+        : null;
+      if (preStopProgress) {
+        st.finalProgress = preStopProgress;
+      }
+
       st.running = false;
       this._stopCatchLoop();
       this._stopGameMusic();
@@ -1444,9 +1513,13 @@
       const sprite = this._getSpriteInfo();
       const songTitle = st.song?.title || '';
       const coverUrl = st.song?.coverUrl || '';
-      const pctDone = st.rhythmMode && st.songDuration > 0
-        ? Math.min(100, Math.round((st.elapsed / st.songDuration) * 100))
+      const pctDone = st.rhythmMode && preStopProgress
+        ? Math.max(0, Math.min(100, Math.round(preStopProgress.pct)))
         : 0;
+
+      if (st.rhythmMode) {
+        this._drawCatchFrame();
+      }
 
       const victoryBadge = isVictory
         ? '<div class="victory-pill">🏆 ¡CANCIÓN COMPLETADA!</div>'
@@ -1475,7 +1548,7 @@
         <div class="gameover-breakdown">
           <span>🎵 Notas: <strong>${st.notesCaught}</strong></span>
           <span>💿 Vinilos: <strong>${st.vinylsCaught}</strong></span>
-          ${st.rhythmMode && !isVictory ? `<span>⏱ Progreso: <strong>${pctDone}%</strong></span>` : ''}
+          ${st.rhythmMode ? `<span>⏱ Progreso: <strong>${pctDone}%</strong></span>` : ''}
           ${isVictory ? `<span>❤️ Vidas: <strong>${st.lives}/3</strong></span>` : ''}
           <span class="breakdown-inline-icon">${TROPHY_ICON_SVG(16)} Total acumulado: <strong>${this.progress.totalPoints}</strong></span>
         </div>
@@ -1546,7 +1619,9 @@
         }
 
         // Barra superior de progreso de la canción
-        const progress = st.songDuration > 0 ? Math.max(0, Math.min(1, st.elapsed / st.songDuration)) : 0;
+        const progressInfo = this._getCatchSongProgress(st);
+        const progress = progressInfo.ratio;
+        const progressPct = Math.round(progressInfo.pct);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
         ctx.fillRect(14, 10, W - 28, 24);
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
@@ -1562,7 +1637,7 @@
         ctx.fillText(`🎵 ${st.song?.title || ''}`, 22, 26);
         ctx.textAlign = 'right';
         ctx.fillStyle = '#7dd3fc';
-        ctx.fillText(`${Math.round(progress * 100)}%`, W - 22, 26);
+        ctx.fillText(`${progressPct}%`, W - 22, 26);
 
         // Piso translúcido estilo escenario rítmico
         ctx.fillStyle = 'rgba(12, 34, 68, 0.78)';
