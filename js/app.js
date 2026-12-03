@@ -56,25 +56,48 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  let introExitTimer = null;
+
   function isIntroActive() {
     return !!introScreen &&
       introScreen.style.display !== 'none' &&
-      !introScreen.classList.contains('hiding');
+      !introScreen.classList.contains('hiding') &&
+      !introScreen.classList.contains('hiding-slide');
   }
 
-  function enterSite() {
+  function enterSite(mode = 'fade') {
     if (!introScreen || !appWrapper || !isIntroActive()) return;
     sessionStorage.setItem('milojIntroDone', '1');
-    introScreen.classList.add('hiding');
-    setTimeout(() => {
-      introScreen.style.display = 'none';
-      appWrapper.classList.add('visible');
-    }, 650);
+    clearTimeout(introExitTimer);
+
+    if (mode === 'slide') {
+      introScreen.style.transition = '';
+      void introScreen.offsetHeight;
+      introScreen.style.transform = '';
+      introScreen.classList.add('hiding-slide');
+
+      appWrapper.classList.remove('slide-done');
+      appWrapper.classList.add('visible', 'slide-entering');
+
+      introExitTimer = setTimeout(() => {
+        introScreen.style.display = 'none';
+        introScreen.classList.remove('hiding-slide');
+        appWrapper.classList.remove('slide-entering');
+        appWrapper.classList.add('slide-done');
+      }, 650);
+    } else {
+      introScreen.classList.add('hiding');
+      introExitTimer = setTimeout(() => {
+        introScreen.style.display = 'none';
+        appWrapper.classList.add('visible');
+      }, 650);
+    }
+
     if (window.soundFX?.playChime) window.soundFX.playChime();
   }
 
-  btnEnter?.addEventListener('click', enterSite);
-  btnScrollHint?.addEventListener('click', enterSite);
+  btnEnter?.addEventListener('click', () => enterSite('fade'));
+  btnScrollHint?.addEventListener('click', () => enterSite('slide'));
 
   let wheelAccum = 0;
   let wheelResetTimer = null;
@@ -86,47 +109,68 @@ document.addEventListener('DOMContentLoaded', () => {
       wheelResetTimer = setTimeout(() => { wheelAccum = 0; }, 240);
       if (wheelAccum >= 24) {
         wheelAccum = 0;
-        enterSite();
+        enterSite('slide');
       }
     }
   }, { passive: true });
 
   let touchStartY = null;
+  let touchDragging = false;
   introScreen?.addEventListener('touchstart', e => {
     if (!isIntroActive() || e.touches.length !== 1) {
       touchStartY = null;
+      touchDragging = false;
       return;
     }
     touchStartY = e.touches[0].clientY;
+    touchDragging = false;
   }, { passive: true });
 
   introScreen?.addEventListener('touchmove', e => {
     if (!isIntroActive() || touchStartY === null || e.touches.length !== 1) return;
-    if (touchStartY - e.touches[0].clientY > 36) {
+    const dy = touchStartY - e.touches[0].clientY;
+    if (dy > 8) {
+      touchDragging = true;
+      introScreen.style.transition = 'none';
+      introScreen.style.transform = `translateY(${-dy}px)`;
+    }
+    if (dy > 45) {
       touchStartY = null;
-      enterSite();
+      touchDragging = false;
+      enterSite('slide');
     }
   }, { passive: true });
 
-  introScreen?.addEventListener('touchend', () => {
+  function resetTouchDrag() {
+    if (touchDragging && introScreen && isIntroActive()) {
+      introScreen.style.transition = '';
+      introScreen.style.transform = '';
+    }
     touchStartY = null;
-  }, { passive: true });
+    touchDragging = false;
+  }
+
+  introScreen?.addEventListener('touchend', resetTouchDrag, { passive: true });
+  introScreen?.addEventListener('touchcancel', resetTouchDrag, { passive: true });
 
   window.addEventListener('keydown', e => {
     if (!isIntroActive()) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown') {
       e.preventDefault();
-      enterSite();
+      enterSite('slide');
     }
   });
 
   function backToIntro(e) {
     if (e) e.preventDefault();
     if (!introScreen || !appWrapper) return;
+    clearTimeout(introExitTimer);
     sessionStorage.removeItem('milojIntroDone');
-    introScreen.classList.remove('hiding');
+    introScreen.classList.remove('hiding', 'hiding-slide');
+    introScreen.style.transition = '';
+    introScreen.style.transform = '';
     introScreen.style.display = 'flex';
-    appWrapper.classList.remove('visible');
+    appWrapper.classList.remove('visible', 'slide-entering', 'slide-done');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (window.soundFX?.playPop) window.soundFX.playPop(460);
   }

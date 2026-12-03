@@ -121,6 +121,10 @@ img { max-width: 100%; display: block; }
   justify-content: center;
   overflow: hidden;
   background: linear-gradient(135deg, #e0f2fe 0%, #ffffff 48%, #bae6fd 100%);
+  transform: translateY(0);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+  will-change: transform, opacity;
+  touch-action: none;
 }
 
 .intro-bg-anim {
@@ -309,6 +313,11 @@ img { max-width: 100%; display: block; }
 #introScreen.hiding {
   animation: introExit 0.65s cubic-bezier(0.76,0,0.24,1) forwards;
 }
+#introScreen.hiding-slide {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
 @keyframes introExit {
   0%   { opacity: 1; }
   100% { opacity: 0; pointer-events: none; }
@@ -331,9 +340,19 @@ img { max-width: 100%; display: block; }
   display: flex;
   animation: appFadeIn 0.5s ease forwards;
 }
+#appWrapper.visible.slide-entering {
+  animation: appSlideReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+#appWrapper.visible.slide-done {
+  animation: none;
+}
 @keyframes appFadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }
+}
+@keyframes appSlideReveal {
+  from { opacity: 0.35; transform: translateY(48px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* =====================================================================
