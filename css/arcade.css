@@ -472,13 +472,20 @@
 .catch-hud.catch-hud-5 {
   grid-template-columns: repeat(5, 1fr);
 }
+.catch-hud.catch-hud-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
 .hud-pill {
   background: #ffffff;
   border: 1.5px solid var(--accent-blue-soft, #bae6fd);
   border-radius: 14px;
-  padding: 0.45rem 0.6rem;
+  padding: 0.45rem 0.5rem;
   text-align: center;
   box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 .hud-label {
   display: block;
@@ -489,9 +496,32 @@
 }
 .hud-pill strong {
   font-family: var(--font-display, 'Bebas Neue', sans-serif);
-  font-size: 1.45rem;
+  font-size: 1.42rem;
   color: var(--accent-blue-dark, #0284c7);
+  line-height: 1.08;
+}
+.hud-sub {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-muted, #64748b);
   line-height: 1.1;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+.hud-missed.is-warn {
+  background: #fff7ed;
+  border-color: #fdba74;
+}
+.hud-missed.is-warn strong {
+  color: #ea580c;
+}
+.hud-missed.is-danger {
+  background: #fff1f2;
+  border-color: #fda4af;
+}
+.hud-missed.is-danger strong {
+  color: #e11d48;
 }
 #catchTimeVal {
   font-size: clamp(1.02rem, 2.8vw, 1.35rem);
@@ -611,6 +641,16 @@
   letter-spacing: 0.04em;
   border: 1.5px solid #0f172a;
   box-shadow: 2px 2px 0 #bae6fd;
+}
+
+.defeat-reason-pill {
+  padding: 0.24rem 0.8rem;
+  border-radius: 9999px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 0.73rem;
+  font-weight: 800;
+  border: 1.5px solid #fda4af;
 }
 
 .victory-song-banner {
@@ -1253,7 +1293,8 @@
     padding: 1rem;
   }
   .catch-hud,
-  .catch-hud.catch-hud-5 {
+  .catch-hud.catch-hud-5,
+  .catch-hud.catch-hud-6 {
     grid-template-columns: repeat(3, 1fr);
   }
   .trivia-diff-grid {
