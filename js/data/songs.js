@@ -570,6 +570,39 @@ const songsData = [
     lyrics: "Ya me fui de San José, no está ni Carlos ni José\nOjalá me hubiesen visto crecer\n'Toy más alto, tengo más grave la voz\nMamá está en punga con empresarios, quisiera ser otro guachín\nSi dejé el colegio pa' josear (No lo hagan)\nDe a tres días sin dormir (No lo hagan)\nDe a tres días sin comer (No lo hagan)\nMi cuerpo era un costillar (No lo hagan)\n\n¿De qué sirvió sanar el odio y el dolor?\nSi en la comodidad no encuentro mi confort\nQuería ser star y desde que lo soy\nNo recuerdo quién soy ni dónde quiero estar\nLo lograste..."
   },
   {
+    id: "ashe-ashe",
+    title: "ASHE ASHE",
+    album: "Sencillos",
+    era: "2024 - Sencillos · Free Fire",
+    year: 2024,
+    duration: "2:24",
+    bpm: 126,
+    producer: "Milo J · Free Fire",
+    genre: "Trap / Urbano",
+    tags: ["Free Fire", "Sencillos", "2024", "Ashe Ashe"],
+    youtubeId: "",
+    coverUrl: "assets/covers/ashe-ashe.jpg",
+    audioUrl: "assets/audio/ashe-ashe.mp3",
+    palette: {
+      accent: "#38bdf8",
+      glow: "rgba(56, 189, 248, 0.5)",
+      ring: "#facc15",
+      bgSoft: "#0c4a6e"
+    },
+    story: {
+      context: "Sencillo especial de Milo J en colaboración con Free Fire, uniendo el sonido urbano de Morón con una energía festiva e invernal.",
+      inspiration: "La conexión con la comunidad gamer, la competencia sana y la celebración junto a sus fans.",
+      curiosities: [
+        "Lanzamiento especial de Milo J junto a Free Fire",
+        "Portada ilustrada con estética invernal celeste y dorada"
+      ]
+    },
+    timedLyrics: [
+      { time: 0, text: "(ASHE ASHE - Milo J · Free Fire)" }
+    ],
+    lyrics: "ASHE ASHE - Milo J (Sencillo Free Fire)"
+  },
+  {
     id: "luciernagas",
     title: "Luciérnagas",
     album: "La vida era más corta",

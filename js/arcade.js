@@ -121,6 +121,27 @@
     }
   };
 
+  const SONG_BPM_MAP = {
+    'tus-vueltas': 92,
+    'milagrosa': 96,
+    '1708': 94,
+    'rara-vez': 120,
+    'carencias-de-cordura': 108,
+    'bzrp-session-57': 92,
+    'fruto': 118,
+    'mai': 88,
+    'Una-bala': 114,
+    'vitalicio': 102,
+    'nino': 95,
+    'antes-de-los-20': 98,
+    'retirada': 110,
+    'ni-carlos-ni-jose': 105,
+    'ashe-ashe': 126,
+    'luciernagas': 84
+  };
+
+  const RHYTHM_LANES = [68, 154, 240, 326, 412];
+
   class MiloArcadeController {
     constructor(rootEl) {
       this.root = rootEl;
@@ -131,10 +152,16 @@
 
       // Audio independiente del juego (no interfiere con MiloPlayer)
       this.selectedGameMusicId = '';
+      this._baseGameAudioVolume = 0.72;
       this.gameAudio = new Audio();
-      this.gameAudio.loop = true;
-      this.gameAudio.volume = 0.72;
+      this.gameAudio.loop = false;
+      this.gameAudio.volume = this._baseGameAudioVolume;
       this.gameAudio.preload = 'metadata';
+      this._glitchTimers = [];
+      this._coverImgCache = new Map();
+      this._energyProfileCache = new Map();
+      this._decodeAudioCtx = null;
+      this._initGameAudioEvents();
 
       // Estado Atrapa Notas
       this.catchState = null;
@@ -268,6 +295,203 @@
       return list.filter(s => s && s.audioUrl);
     }
 
+    _getSelectedGameSong() {
+      if (!this.selectedGameMusicId) return null;
+      return this._getPlayableGameSongs().find(s => s.id === this.selectedGameMusicId) || null;
+    }
+
+    _getSongDurationSeconds(song) {
+      if (!song || !song.duration) return 160;
+      const parts = String(song.duration).split(':').map(n => parseInt(n, 10));
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        return Math.max(20, parts[0] * 60 + parts[1]);
+      }
+      return 160;
+    }
+
+    _getSongBPM(song) {
+      if (!song) return 105;
+      return Number(song.bpm) || SONG_BPM_MAP[song.id] || 105;
+    }
+
+    _getSongCoverEntry(song) {
+      if (!song || !song.coverUrl) return null;
+      const key = song.coverUrl;
+      if (this._coverImgCache.has(key)) {
+        return this._coverImgCache.get(key);
+      }
+      const img = new Image();
+      const entry = { img, loaded: false, error: false };
+      img.onload = () => {
+        entry.loaded = true;
+        if (this.screen === 'catch' && this.catchState && !this.catchState.running) {
+          this._drawCatchFrame();
+        }
+      };
+      img.onerror = () => {
+        entry.error = true;
+      };
+      img.src = song.coverUrl;
+      this._coverImgCache.set(key, entry);
+      return entry;
+    }
+
+    async _loadSongEnergyProfile(song) {
+      if (!song || !song.audioUrl) return null;
+      if (this._energyProfileCache.has(song.id)) {
+        return this._energyProfileCache.get(song.id);
+      }
+      if (window.location.protocol === 'file:' || !window.fetch) return null;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+
+      // Marcar como pendiente para evitar descargas duplicadas
+      this._energyProfileCache.set(song.id, null);
+      try {
+        const res = await fetch(song.audioUrl);
+        if (!res.ok) return null;
+        const arrBuf = await res.arrayBuffer();
+        if (!this._decodeAudioCtx) {
+          this._decodeAudioCtx = new AudioCtx();
+        }
+        const audioBuf = await this._decodeAudioCtx.decodeAudioData(arrBuf);
+        const channel = audioBuf.getChannelData(0);
+        const binSec = 0.1;
+        const step = Math.max(1, Math.floor(audioBuf.sampleRate * binSec));
+        const binCount = Math.max(1, Math.floor(channel.length / step));
+        const rawRms = new Float32Array(binCount);
+        let maxRms = 0.0001;
+
+        for (let b = 0; b < binCount; b++) {
+          const start = b * step;
+          const end = Math.min(channel.length, start + step);
+          let sumSq = 0;
+          // Muestrear cada 4 frames para cálculo ultra rápido
+          let samples = 0;
+          for (let i = start; i < end; i += 4) {
+            const v = channel[i];
+            sumSq += v * v;
+            samples++;
+          }
+          const rms = samples ? Math.sqrt(sumSq / samples) : 0;
+          rawRms[b] = rms;
+          if (rms > maxRms) maxRms = rms;
+        }
+
+        const energy = new Float32Array(binCount);
+        const peaks = new Float32Array(binCount);
+        for (let b = 0; b < binCount; b++) {
+          energy[b] = Math.min(1, rawRms[b] / (maxRms * 0.85));
+          const prev = b > 0 ? energy[b - 1] : energy[b];
+          peaks[b] = Math.max(0, Math.min(1, (energy[b] - prev) * 3.4));
+        }
+
+        const profile = { binSec, duration: audioBuf.duration, energy, peaks };
+        this._energyProfileCache.set(song.id, profile);
+        if (this.catchState?.rhythmMode && this.catchState.song?.id === song.id && audioBuf.duration > 1) {
+          this.catchState.songDuration = audioBuf.duration;
+        }
+        return profile;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    _getRhythmSnapshot(st) {
+      const bpm = this._getSongBPM(st.song);
+      const dur = Math.max(1, st.songDuration || 160);
+      const progress = Math.max(0, Math.min(1, st.elapsed / dur));
+      const profile = st.song ? this._energyProfileCache.get(st.song.id) : null;
+
+      let energy = 0.5;
+      let onset = 0;
+      if (profile && profile.energy.length) {
+        const idx = Math.min(profile.energy.length - 1, Math.max(0, Math.floor(st.elapsed / profile.binSec)));
+        energy = profile.energy[idx];
+        onset = profile.peaks[idx];
+      } else {
+        // Curva musical estructurada (Intro -> Verso -> Estribillo -> Puente -> Final -> Outro)
+        if (progress < 0.12) energy = 0.28 + (progress / 0.12) * 0.22;
+        else if (progress < 0.32) energy = 0.48 + Math.sin(((progress - 0.12) / 0.2) * Math.PI) * 0.16;
+        else if (progress < 0.54) energy = 0.78 + Math.sin(((progress - 0.32) / 0.22) * Math.PI) * 0.16;
+        else if (progress < 0.70) energy = 0.52 + ((progress - 0.54) / 0.16) * 0.18;
+        else if (progress < 0.92) energy = 0.84 + Math.sin(((progress - 0.70) / 0.22) * Math.PI) * 0.16;
+        else energy = Math.max(0.22, 0.72 * (1 - (progress - 0.92) / 0.08));
+        const beatPos = (st.elapsed * (bpm / 60)) % 1;
+        onset = beatPos < 0.22 ? 0.65 : 0.1;
+      }
+
+      const intensityLevel = Math.min(4, Math.max(1, 1 + Math.floor(energy * 3.6)));
+      return { bpm, energy, onset, intensityLevel, progress };
+    }
+
+    _initGameAudioEvents() {
+      if (!this.gameAudio) return;
+      this.gameAudio.addEventListener('loadedmetadata', () => {
+        if (this.catchState?.rhythmMode && this.gameAudio.duration && isFinite(this.gameAudio.duration) && this.gameAudio.duration > 1) {
+          this.catchState.songDuration = this.gameAudio.duration;
+        }
+      });
+      this.gameAudio.addEventListener('ended', () => {
+        const st = this.catchState;
+        if (st && st.running && st.rhythmMode && !st.paused && st.lives >= 1) {
+          this._completeRhythmVictory();
+        }
+      });
+      this.gameAudio.addEventListener('error', () => {
+        const st = this.catchState;
+        if (st && st.running && st.rhythmMode && !st.songFailedToLoad) {
+          st.songFailedToLoad = true;
+          if (window.showToast) {
+            window.showToast('No se encontró el MP3 local de esta canción; jugando con su ritmo y duración base.', 'info');
+          }
+        }
+      });
+    }
+
+    _resetGameAudioGlitch() {
+      if (this._glitchTimers && this._glitchTimers.length) {
+        this._glitchTimers.forEach(id => clearTimeout(id));
+        this._glitchTimers = [];
+      }
+      if (this.gameAudio) {
+        try {
+          this.gameAudio.volume = this._baseGameAudioVolume;
+          this.gameAudio.playbackRate = 1.0;
+        } catch (e) {}
+      }
+    }
+
+    _triggerGameAudioGlitch() {
+      if (!this.selectedGameMusicId || !this.gameAudio || this.gameAudio.paused) return;
+      this._resetGameAudioGlitch();
+      const baseVol = this._baseGameAudioVolume;
+      const setAudioState = (vol, rate) => {
+        if (!this.gameAudio) return;
+        try { this.gameAudio.volume = Math.max(0, Math.min(1, vol)); } catch (e) {}
+        try { this.gameAudio.playbackRate = rate; } catch (e) {}
+      };
+
+      // Caída y tartamudeo breve sin cortar ni trabar la pista
+      setAudioState(0.18, 0.68);
+      this._glitchTimers.push(setTimeout(() => setAudioState(baseVol * 0.65, 0.88), 80));
+      this._glitchTimers.push(setTimeout(() => setAudioState(0.15, 0.62), 145));
+      this._glitchTimers.push(setTimeout(() => setAudioState(baseVol * 0.78, 0.94), 225));
+      this._glitchTimers.push(setTimeout(() => {
+        this._glitchTimers = [];
+        setAudioState(baseVol, 1.0);
+      }, 305));
+    }
+
+    _getMusicModeHintText() {
+      const song = this._getSelectedGameSong();
+      if (!song) {
+        return '🕹️ Modo clásico: dificultad progresiva de fácil a difícil sin música del juego.';
+      }
+      const bpm = this._getSongBPM(song);
+      return `🎹 Modo rítmico: portada de "${song.title}" de fondo, notas al ritmo (${bpm} BPM) y victoria al completar la canción.`;
+    }
+
     _buildMusicSelectHTML() {
       const songs = this._getPlayableGameSongs();
       const optionsHTML = songs.map(s => {
@@ -276,11 +500,12 @@
       }).join('');
       return `
         <div class="catch-music-picker">
-          <label for="catchMusicSelect" class="catch-music-label">🎧 Música del juego</label>
+          <label for="catchMusicSelect" class="catch-music-label">🎧 Canción / Modo de juego</label>
           <select id="catchMusicSelect" class="catch-music-select">
-            <option value="" ${!this.selectedGameMusicId ? 'selected' : ''}>🔇 Sin música (usar mi música o jugar en silencio)</option>
+            <option value="" ${!this.selectedGameMusicId ? 'selected' : ''}>🔇 Sin canción (modo clásico progresivo)</option>
             ${optionsHTML}
           </select>
+          <p class="catch-music-mode-hint" id="catchMusicModeHint">${this._getMusicModeHintText()}</p>
         </div>
       `;
     }
@@ -290,31 +515,59 @@
       if (!selectEl) return;
       selectEl.addEventListener('change', e => {
         this.selectedGameMusicId = e.target.value || '';
+        const hintEl = container.querySelector('#catchMusicModeHint');
+        if (hintEl) hintEl.textContent = this._getMusicModeHintText();
+        const song = this._getSelectedGameSong();
+        if (song) {
+          this._getSongCoverEntry(song);
+          this._loadSongEnergyProfile(song);
+        }
+        if (this.catchState && !this.catchState.running) {
+          this.catchState.rhythmMode = !!song;
+          this.catchState.song = song;
+          this.catchState.songDuration = song ? this._getSongDurationSeconds(song) : 0;
+          this.catchState.coverEntry = song ? this._getSongCoverEntry(song) : null;
+          if (this.catchState.elapsed === 0) {
+            this._updateCatchHUD();
+          }
+          this._drawCatchFrame();
+        }
       });
     }
 
     _startGameMusic() {
+      this._resetGameAudioGlitch();
       if (!this.gameAudio) return;
       if (!this.selectedGameMusicId) {
         this._stopGameMusic();
         return;
       }
-      const song = this._getPlayableGameSongs().find(s => s.id === this.selectedGameMusicId);
+      const song = this._getSelectedGameSong();
       if (!song || !song.audioUrl) {
         this._stopGameMusic();
         return;
       }
       try {
+        this.gameAudio.loop = false;
         if (this.gameAudio.getAttribute('data-song-id') !== song.id) {
           this.gameAudio.src = song.audioUrl;
           this.gameAudio.setAttribute('data-song-id', song.id);
         }
         this.gameAudio.currentTime = 0;
-        this.gameAudio.play().catch(() => {});
-      } catch (e) {}
+        this.gameAudio.play().catch(() => {
+          if (this.catchState && this.catchState.rhythmMode) {
+            this.catchState.songFailedToLoad = true;
+          }
+        });
+      } catch (e) {
+        if (this.catchState && this.catchState.rhythmMode) {
+          this.catchState.songFailedToLoad = true;
+        }
+      }
     }
 
     _pauseGameMusic() {
+      this._resetGameAudioGlitch();
       try {
         if (this.gameAudio && !this.gameAudio.paused) {
           this.gameAudio.pause();
@@ -324,14 +577,16 @@
 
     _resumeGameMusic() {
       if (!this.selectedGameMusicId || !this.gameAudio) return;
+      this._resetGameAudioGlitch();
       try {
-        if (this.gameAudio.src && this.gameAudio.paused) {
+        if (this.gameAudio.src && this.gameAudio.paused && !this.catchState?.songFailedToLoad) {
           this.gameAudio.play().catch(() => {});
         }
       } catch (e) {}
     }
 
     _stopGameMusic() {
+      this._resetGameAudioGlitch();
       try {
         if (this.gameAudio) {
           this.gameAudio.pause();
@@ -473,7 +728,7 @@
               <strong id="catchScoreVal">0</strong>
             </div>
             <div class="hud-pill">
-              <span class="hud-label">NIVEL</span>
+              <span class="hud-label" id="catchLevelLabel">NIVEL</span>
               <strong id="catchLevelVal">1</strong>
             </div>
             <div class="hud-pill">
@@ -528,6 +783,12 @@
       const overlayCard = this.stage.querySelector('#catchOverlayCard');
       const touchPad = this.stage.querySelector('#catchTouchPad');
 
+      const initialSong = this._getSelectedGameSong();
+      if (initialSong) {
+        this._getSongCoverEntry(initialSong);
+        this._loadSongEnergyProfile(initialSong);
+      }
+
       this.catchState = {
         canvas,
         ctx: canvas.getContext('2d'),
@@ -535,6 +796,16 @@
         logicalH: 560,
         running: false,
         paused: false,
+        rhythmMode: !!initialSong,
+        song: initialSong,
+        songDuration: initialSong ? this._getSongDurationSeconds(initialSong) : 0,
+        songFailedToLoad: false,
+        songCompleted: false,
+        lastSubBeat: -1,
+        lastNoteLane: 2,
+        lastRhythmSpawnTime: -1,
+        beatPulse: 0,
+        coverEntry: initialSong ? this._getSongCoverEntry(initialSong) : null,
         score: 0,
         lives: 3,
         notesCaught: 0,
@@ -566,6 +837,7 @@
       this._setupCanvasHiDPI();
       this._bindMusicSelectEvents(overlayCard);
       this._bindCatchInputs();
+      this._updateCatchHUD();
       this._drawCatchFrame(0);
     }
 
@@ -672,8 +944,23 @@
       const st = this.catchState;
       if (!st) return;
 
+      const song = this._getSelectedGameSong();
       st.running = true;
       st.paused = false;
+      st.rhythmMode = !!song;
+      st.song = song;
+      st.songDuration = song ? this._getSongDurationSeconds(song) : 0;
+      st.songFailedToLoad = false;
+      st.songCompleted = false;
+      st.lastSubBeat = -1;
+      st.lastNoteLane = 2;
+      st.lastRhythmSpawnTime = -1;
+      st.beatPulse = 0;
+      st.coverEntry = song ? this._getSongCoverEntry(song) : null;
+      if (song) {
+        this._loadSongEnergyProfile(song);
+      }
+
       st.score = 0;
       st.lives = 3;
       st.notesCaught = 0;
@@ -784,15 +1071,28 @@
       const st = this.catchState;
       if (!st) return;
       const scoreEl = this.stage.querySelector('#catchScoreVal');
+      const levelLabelEl = this.stage.querySelector('#catchLevelLabel');
       const levelEl = this.stage.querySelector('#catchLevelVal');
       const timeEl = this.stage.querySelector('#catchTimeVal');
       const bestEl = this.stage.querySelector('#catchBestVal');
       const livesEl = this.stage.querySelector('#catchLivesVal');
 
-      const level = 1 + Math.floor(st.score / 100);
       if (scoreEl) scoreEl.textContent = String(st.score);
-      if (levelEl) levelEl.textContent = String(level);
-      if (timeEl) timeEl.textContent = this._formatCatchTime(st.elapsed);
+
+      if (st.rhythmMode) {
+        const snapshot = this._getRhythmSnapshot(st);
+        if (levelLabelEl) levelLabelEl.textContent = 'RITMO';
+        if (levelEl) levelEl.textContent = `x${snapshot.intensityLevel}`;
+        if (timeEl) {
+          timeEl.textContent = `${this._formatCatchTime(st.elapsed)}/${this._formatCatchTime(st.songDuration)}`;
+        }
+      } else {
+        const level = 1 + Math.floor(st.score / 100);
+        if (levelLabelEl) levelLabelEl.textContent = 'NIVEL';
+        if (levelEl) levelEl.textContent = String(level);
+        if (timeEl) timeEl.textContent = this._formatCatchTime(st.elapsed);
+      }
+
       if (bestEl) bestEl.textContent = String(Math.max(this.progress.catch.bestScore, st.score));
       if (livesEl) {
         livesEl.textContent = '❤️'.repeat(Math.max(0, st.lives)) + '🖤'.repeat(Math.max(0, 3 - st.lives));
@@ -800,7 +1100,7 @@
     }
 
     _getCatchDifficulty(st) {
-      // Sube progresivamente según el puntaje obtenido
+      // Sube progresivamente según el puntaje obtenido (modo clásico "Sin canción")
       return Math.min(1, st.score / 850);
     }
 
@@ -836,6 +1136,84 @@
       });
     }
 
+    _spawnRhythmStep(st, snapshot) {
+      const beatPeriod = 60 / snapshot.bpm;
+      const subBeatPeriod = beatPeriod / 2;
+      const subBeatIdx = Math.floor(st.elapsed / subBeatPeriod);
+      if (subBeatIdx <= st.lastSubBeat) return;
+
+      st.lastSubBeat = subBeatIdx;
+      const isDownBeat = subBeatIdx % 2 === 0;
+      if (isDownBeat) {
+        st.beatPulse = 1;
+      }
+
+      // En partes suaves cae cada pulso completo; en drops/estribillos también en contratiempo
+      const allowHalfBeat = (snapshot.energy >= 0.55 || snapshot.onset >= 0.45) &&
+        (st.elapsed - st.lastRhythmSpawnTime >= 0.24) &&
+        (Math.random() < 0.42 + snapshot.energy * 0.42);
+
+      if (!isDownBeat && !allowHalfBeat) return;
+
+      const vy = Math.min(410, Math.max(205, 205 + (snapshot.bpm - 80) * 1.9 + snapshot.energy * 95));
+      const fallTime = (st.player.y + 24) / vy;
+      if (st.songDuration - st.elapsed <= Math.max(1.45, fallTime * 0.92)) {
+        return;
+      }
+
+      st.lastRhythmSpawnTime = st.elapsed;
+
+      // Elegir carril musical alcanzable desde la nota anterior
+      const stepChoices = [-2, -1, -1, 0, 1, 1, 2];
+      const step = stepChoices[Math.floor(Math.random() * stepChoices.length)];
+      const laneIdx = Math.max(0, Math.min(RHYTHM_LANES.length - 1, st.lastNoteLane + step));
+      st.lastNoteLane = laneIdx;
+
+      const badChance = 0.16 + snapshot.energy * 0.18;
+      const isGoldenBeat = (subBeatIdx % 16 === 0) || (snapshot.onset > 0.65 && Math.random() < 0.25);
+
+      let mainType = 'note';
+      if (isGoldenBeat) {
+        mainType = 'vinyl';
+      } else if (!isDownBeat && Math.random() < badChance * 0.85) {
+        mainType = Math.random() < 0.55 ? 'toxic-note' : 'cracked-vinyl';
+      }
+
+      st.items.push({
+        type: mainType,
+        x: RHYTHM_LANES[laneIdx],
+        y: -36,
+        vy: mainType === 'vinyl' ? vy * 1.06 : vy,
+        vx: 0,
+        radius: mainType === 'vinyl' || mainType === 'cracked-vinyl' ? 29 : 27,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 2.6,
+        doubleBeam: !isDownBeat || snapshot.energy > 0.65
+      });
+
+      // En secciones intensas, añadir ocasionalmente un obstáculo en un carril separado
+      if (mainType !== 'toxic-note' && mainType !== 'cracked-vinyl' && isDownBeat && subBeatIdx % 4 === 0 && Math.random() < badChance) {
+        const farLanes = RHYTHM_LANES
+          .map((x, idx) => ({ x, idx }))
+          .filter(l => Math.abs(l.idx - laneIdx) >= 2);
+        if (farLanes.length) {
+          const picked = farLanes[Math.floor(Math.random() * farLanes.length)];
+          const obsType = Math.random() < 0.55 ? 'toxic-note' : 'cracked-vinyl';
+          st.items.push({
+            type: obsType,
+            x: picked.x,
+            y: -36,
+            vy: vy * 0.98,
+            vx: 0,
+            radius: obsType === 'cracked-vinyl' ? 29 : 27,
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 3.0,
+            doubleBeam: false
+          });
+        }
+      }
+    }
+
     _emitCatchParticles(x, y, color, count = 10) {
       const st = this.catchState;
       for (let i = 0; i < count; i++) {
@@ -865,14 +1243,46 @@
       });
     }
 
+    _completeRhythmVictory() {
+      const st = this.catchState;
+      if (!st || !st.running || st.songCompleted) return;
+      st.songCompleted = true;
+      this._finishCatchMatch(true);
+    }
+
     _updateCatchLogic(dt) {
       const st = this.catchState;
-      st.elapsed += dt;
+      let rhythmSnapshot = null;
+
+      if (st.rhythmMode) {
+        if (!st.songFailedToLoad && this.gameAudio && !this.gameAudio.paused && this.gameAudio.readyState >= 2) {
+          st.elapsed = Math.max(st.elapsed, this.gameAudio.currentTime || 0);
+          if (this.gameAudio.duration && isFinite(this.gameAudio.duration) && this.gameAudio.duration > 1) {
+            st.songDuration = this.gameAudio.duration;
+          }
+        } else {
+          st.elapsed += dt;
+        }
+
+        if (st.songDuration > 0 && st.elapsed >= st.songDuration - 0.08) {
+          if (st.lives >= 1) {
+            this._completeRhythmVictory();
+            return;
+          }
+        }
+
+        rhythmSnapshot = this._getRhythmSnapshot(st);
+        if (st.beatPulse > 0) {
+          st.beatPulse = Math.max(0, st.beatPulse - dt * 3.8);
+        }
+      } else {
+        st.elapsed += dt;
+      }
+
       const currentSec = Math.floor(st.elapsed);
       if (currentSec !== st.lastDisplayedSec) {
         st.lastDisplayedSec = currentSec;
-        const timeEl = this.stage.querySelector('#catchTimeVal');
-        if (timeEl) timeEl.textContent = this._formatCatchTime(st.elapsed);
+        this._updateCatchHUD();
       }
       if (st.invulnTimer > 0) st.invulnTimer = Math.max(0, st.invulnTimer - dt);
       if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
@@ -900,13 +1310,17 @@
       const targetTilt = Math.max(-0.14, Math.min(0.14, dx * 0.00035));
       st.player.tilt += (targetTilt - st.player.tilt) * Math.min(1, dt * 14);
 
-      // Spawn de objetos según dificultad por puntaje
-      const difficulty = this._getCatchDifficulty(st);
-      const spawnInterval = Math.max(0.26, 0.86 - difficulty * 0.54);
-      st.spawnTimer -= dt;
-      if (st.spawnTimer <= 0) {
-        this._spawnCatchItem();
-        st.spawnTimer = spawnInterval;
+      // Spawn de objetos: rítmico ligado a la canción O progresivo clásico ("Sin canción")
+      if (st.rhythmMode && rhythmSnapshot) {
+        this._spawnRhythmStep(st, rhythmSnapshot);
+      } else {
+        const difficulty = this._getCatchDifficulty(st);
+        const spawnInterval = Math.max(0.26, 0.86 - difficulty * 0.54);
+        st.spawnTimer -= dt;
+        if (st.spawnTimer <= 0) {
+          this._spawnCatchItem();
+          st.spawnTimer = spawnInterval;
+        }
       }
 
       // Hitbox del Mini Milo J
@@ -937,14 +1351,14 @@
             st.notesCaught += 1;
             st.player.bounce = 1;
             this._emitCatchParticles(item.x, item.y, '#38bdf8', 10);
-            this._addPopup(item.x, item.y - 10, '+10 ♪', '#0284c7');
+            this._addPopup(item.x, item.y - 10, '+10 ♪', st.rhythmMode ? '#7dd3fc' : '#0284c7');
             if (window.soundFX?.playCatchNote) window.soundFX.playCatchNote();
           } else if (item.type === 'vinyl') {
             st.score += 25;
             st.vinylsCaught += 1;
             st.player.bounce = 1.25;
             this._emitCatchParticles(item.x, item.y, '#facc15', 16);
-            this._addPopup(item.x, item.y - 12, '+25 💿', '#b45309');
+            this._addPopup(item.x, item.y - 12, '+25 💿', st.rhythmMode ? '#fde047' : '#b45309');
             if (window.soundFX?.playCatchVinyl) window.soundFX.playCatchVinyl();
           } else if (item.type === 'toxic-note' || item.type === 'cracked-vinyl') {
             if (st.invulnTimer <= 0) {
@@ -954,14 +1368,17 @@
               this._emitCatchParticles(item.x, item.y, '#a855f7', 12);
               this._emitCatchParticles(item.x, item.y, '#84cc16', 6);
               const msg = item.type === 'cracked-vinyl' ? '¡Disco roto! -1 ❤️' : '¡Nota tóxica! -1 ❤️';
-              this._addPopup(item.x, item.y - 10, msg, '#7e22ce');
+              this._addPopup(item.x, item.y - 10, msg, st.rhythmMode ? '#f472b6' : '#7e22ce');
               if (window.soundFX?.playHitObstacle) window.soundFX.playHitObstacle();
 
               if (st.lives <= 0) {
                 st.items.splice(i, 1);
                 this._updateCatchHUD();
-                this._finishCatchMatch();
+                this._finishCatchMatch(false);
                 return;
+              }
+              if (st.rhythmMode) {
+                this._triggerGameAudioGlitch();
               }
             }
           }
@@ -995,7 +1412,7 @@
       }
     }
 
-    _finishCatchMatch() {
+    _finishCatchMatch(isVictory = false) {
       const st = this.catchState;
       st.running = false;
       this._stopCatchLoop();
@@ -1006,7 +1423,12 @@
         pauseBtn.style.display = 'none';
         pauseBtn.classList.remove('is-paused');
       }
-      if (window.soundFX?.playGameOver) window.soundFX.playGameOver();
+
+      if (isVictory) {
+        if (window.soundFX?.playChime) window.soundFX.playChime();
+      } else {
+        if (window.soundFX?.playGameOver) window.soundFX.playGameOver();
+      }
 
       const prevBest = this.progress.catch.bestScore;
       const isNewRecord = st.score > prevBest;
@@ -1020,16 +1442,41 @@
       saveProgress(this.progress);
 
       const sprite = this._getSpriteInfo();
+      const songTitle = st.song?.title || '';
+      const coverUrl = st.song?.coverUrl || '';
+      const pctDone = st.rhythmMode && st.songDuration > 0
+        ? Math.min(100, Math.round((st.elapsed / st.songDuration) * 100))
+        : 0;
+
+      const victoryBadge = isVictory
+        ? '<div class="victory-pill">🏆 ¡CANCIÓN COMPLETADA!</div>'
+        : '';
+      const songSummaryHTML = isVictory && st.song
+        ? `
+          <div class="victory-song-banner">
+            ${coverUrl ? `<img src="${coverUrl}" alt="${songTitle}" class="victory-song-cover" onerror="this.style.display='none'" />` : ''}
+            <div class="victory-song-meta">
+              <strong>${songTitle}</strong>
+              <span>Completada con ${st.lives} ${st.lives === 1 ? 'vida' : 'vidas'} ❤️</span>
+            </div>
+          </div>
+        `
+        : '';
+
       st.overlayCard.innerHTML = `
         <div class="overlay-char-wrap ${sprite.isOpaqueRect ? 'is-circular-badge' : 'is-cutout'}">
           <img src="${sprite.src}" alt="Mini Milo J" class="arcade-milo-sprite" draggable="false" />
         </div>
+        ${victoryBadge}
         ${isNewRecord ? '<div class="new-record-pill">🏆 ¡NUEVO RÉCORD PERSONAL!</div>' : ''}
-        <h3>¡Fin de la partida!</h3>
+        <h3>${isVictory ? '¡Victoria!' : '¡Fin de la partida!'}</h3>
+        ${songSummaryHTML}
         <div class="gameover-score-big">${st.score} <span>pts</span></div>
         <div class="gameover-breakdown">
           <span>🎵 Notas: <strong>${st.notesCaught}</strong></span>
           <span>💿 Vinilos: <strong>${st.vinylsCaught}</strong></span>
+          ${st.rhythmMode && !isVictory ? `<span>⏱ Progreso: <strong>${pctDone}%</strong></span>` : ''}
+          ${isVictory ? `<span>❤️ Vidas: <strong>${st.lives}/3</strong></span>` : ''}
           <span class="breakdown-inline-icon">${TROPHY_ICON_SVG(16)} Total acumulado: <strong>${this.progress.totalPoints}</strong></span>
         </div>
         ${this._buildMusicSelectHTML()}
@@ -1057,45 +1504,116 @@
         ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
       }
 
-      // Fondo cielo pastel estilo Milo J
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-      bgGrad.addColorStop(0, '#e0f2fe');
-      bgGrad.addColorStop(0.65, '#f2f8ff');
-      bgGrad.addColorStop(1, '#dbeafe');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
+      if (st.rhythmMode) {
+        // Fondo con portada de la canción elegida + velo suave para alto contraste
+        const cover = st.coverEntry;
+        if (cover && cover.loaded && cover.img && cover.img.naturalWidth > 0) {
+          const img = cover.img;
+          const zoom = st.song?.coverCrop ? 1.12 : 1.0;
+          const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight) * zoom;
+          const dw = img.naturalWidth * scale;
+          const dh = img.naturalHeight * scale;
+          ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        } else {
+          const fallbackGrad = ctx.createLinearGradient(0, 0, 0, H);
+          fallbackGrad.addColorStop(0, '#0c4a6e');
+          fallbackGrad.addColorStop(1, '#0f172a');
+          ctx.fillStyle = fallbackGrad;
+          ctx.fillRect(0, 0, W, H);
+        }
 
-      // Detalles sutiles de nubes y estrellas
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.beginPath();
-      ctx.arc(76, 86, 30, 0, Math.PI * 2);
-      ctx.arc(105, 80, 36, 0, Math.PI * 2);
-      ctx.arc(136, 88, 26, 0, Math.PI * 2);
-      ctx.fill();
+        // Velo de oscurecimiento suave para preservar legibilidad de notas y obstáculos
+        const veil = ctx.createLinearGradient(0, 0, 0, H);
+        veil.addColorStop(0, 'rgba(8, 17, 38, 0.56)');
+        veil.addColorStop(0.55, 'rgba(12, 22, 48, 0.60)');
+        veil.addColorStop(1, 'rgba(8, 17, 38, 0.78)');
+        ctx.fillStyle = veil;
+        ctx.fillRect(0, 0, W, H);
 
-      ctx.beginPath();
-      ctx.arc(365, 130, 24, 0, Math.PI * 2);
-      ctx.arc(392, 124, 30, 0, Math.PI * 2);
-      ctx.arc(418, 132, 22, 0, Math.PI * 2);
-      ctx.fill();
+        // Carriles rítmicos sutiles tipo piano/rhythm
+        const laneAlpha = 0.08 + (st.beatPulse || 0) * 0.1;
+        ctx.strokeStyle = `rgba(186, 230, 253, ${laneAlpha.toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        for (const lx of RHYTHM_LANES) {
+          ctx.beginPath();
+          ctx.moveTo(lx, 42);
+          ctx.lineTo(lx, H - 28);
+          ctx.stroke();
 
-      // Marca de agua sutil
-      ctx.fillStyle = 'rgba(2, 132, 199, 0.08)';
-      ctx.font = '800 48px "Bebas Neue", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('166 · MORÓN', W / 2, H * 0.45);
+          ctx.beginPath();
+          ctx.arc(lx, st.player.y + 22, 11 + (st.beatPulse || 0) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
 
-      // Piso de escenario
-      ctx.fillStyle = '#bae6fd';
-      ctx.fillRect(0, H - 28, W, 28);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, H - 28);
-      ctx.lineTo(W, H - 28);
-      ctx.stroke();
+        // Barra superior de progreso de la canción
+        const progress = st.songDuration > 0 ? Math.max(0, Math.min(1, st.elapsed / st.songDuration)) : 0;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+        ctx.fillRect(14, 10, W - 28, 24);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(14, 10, W - 28, 24);
 
-      // Dibujar ítems cayendo (100% transparentes y tamaño ampliado y llamativo)
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.fillRect(15, 11, Math.max(0, (W - 30) * progress), 22);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`🎵 ${st.song?.title || ''}`, 22, 26);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillText(`${Math.round(progress * 100)}%`, W - 22, 26);
+
+        // Piso translúcido estilo escenario rítmico
+        ctx.fillStyle = 'rgba(12, 34, 68, 0.78)';
+        ctx.fillRect(0, H - 28, W, 28);
+        ctx.strokeStyle = st.beatPulse > 0.35 ? '#7dd3fc' : '#38bdf8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(0, H - 28);
+        ctx.lineTo(W, H - 28);
+        ctx.stroke();
+      } else {
+        // Fondo cielo pastel estilo Milo J (Modo clásico "Sin canción")
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0, '#e0f2fe');
+        bgGrad.addColorStop(0.65, '#f2f8ff');
+        bgGrad.addColorStop(1, '#dbeafe');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Detalles sutiles de nubes y estrellas
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        ctx.arc(76, 86, 30, 0, Math.PI * 2);
+        ctx.arc(105, 80, 36, 0, Math.PI * 2);
+        ctx.arc(136, 88, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(365, 130, 24, 0, Math.PI * 2);
+        ctx.arc(392, 124, 30, 0, Math.PI * 2);
+        ctx.arc(418, 132, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Marca de agua sutil
+        ctx.fillStyle = 'rgba(2, 132, 199, 0.08)';
+        ctx.font = '800 48px "Bebas Neue", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('166 · MORÓN', W / 2, H * 0.45);
+
+        // Piso de escenario
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(0, H - 28, W, 28);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, H - 28);
+        ctx.lineTo(W, H - 28);
+        ctx.stroke();
+      }
+
+      // Dibujar ítems cayendo (con halo de contraste sobre portadas oscuras)
       for (const item of st.items) {
         ctx.save();
         ctx.translate(item.x, item.y);
@@ -1103,11 +1621,15 @@
         if (item.type === 'note') {
           ctx.rotate(Math.sin(item.rot) * 0.22);
           ctx.scale(1.42, 1.42);
+          if (st.rhythmMode) {
+            ctx.shadowColor = 'rgba(125, 211, 252, 0.9)';
+            ctx.shadowBlur = 10;
+          }
           const noteGrad = ctx.createLinearGradient(-14, -18, 14, 18);
-          noteGrad.addColorStop(0, '#38bdf8');
+          noteGrad.addColorStop(0, st.rhythmMode ? '#7dd3fc' : '#38bdf8');
           noteGrad.addColorStop(1, '#0284c7');
           ctx.fillStyle = noteGrad;
-          ctx.strokeStyle = '#0f172a';
+          ctx.strokeStyle = st.rhythmMode ? '#ffffff' : '#0f172a';
           ctx.lineWidth = 2.4;
           ctx.lineJoin = 'round';
           ctx.lineCap = 'round';
@@ -1119,7 +1641,7 @@
             ctx.lineTo(11, -17);
             ctx.lineTo(11, 6);
             ctx.lineWidth = 4.4;
-            ctx.strokeStyle = '#0f172a';
+            ctx.strokeStyle = st.rhythmMode ? '#ffffff' : '#0f172a';
             ctx.stroke();
 
             ctx.beginPath();
@@ -1128,11 +1650,11 @@
             ctx.lineTo(11, -17);
             ctx.lineTo(11, 6);
             ctx.lineWidth = 2.8;
-            ctx.strokeStyle = '#0284c7';
+            ctx.strokeStyle = st.rhythmMode ? '#38bdf8' : '#0284c7';
             ctx.stroke();
 
             ctx.lineWidth = 2.2;
-            ctx.strokeStyle = '#0f172a';
+            ctx.strokeStyle = st.rhythmMode ? '#ffffff' : '#0f172a';
             ctx.beginPath();
             ctx.ellipse(-10, 11, 6.8, 5, -0.35, 0, Math.PI * 2);
             ctx.fill();
@@ -1152,7 +1674,7 @@
             ctx.lineTo(2, -16);
             ctx.quadraticCurveTo(14, -12, 12, -2);
             ctx.lineWidth = 4.8;
-            ctx.strokeStyle = '#0f172a';
+            ctx.strokeStyle = st.rhythmMode ? '#ffffff' : '#0f172a';
             ctx.stroke();
 
             ctx.lineWidth = 2.8;
@@ -1162,12 +1684,16 @@
         } else if (item.type === 'vinyl') {
           ctx.rotate(item.rot);
           ctx.scale(1.38, 1.38);
+          if (st.rhythmMode) {
+            ctx.shadowColor = 'rgba(250, 204, 21, 0.85)';
+            ctx.shadowBlur = 12;
+          }
           const gold = ctx.createRadialGradient(-5, -5, 2, 0, 0, 21);
           gold.addColorStop(0, '#fef9c3');
           gold.addColorStop(0.5, '#facc15');
           gold.addColorStop(1, '#ca8a04');
           ctx.fillStyle = gold;
-          ctx.strokeStyle = '#0f172a';
+          ctx.strokeStyle = st.rhythmMode ? '#fef9c3' : '#0f172a';
           ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.arc(0, 0, 20.5, 0, Math.PI * 2);
@@ -1199,8 +1725,12 @@
         } else if (item.type === 'toxic-note') {
           ctx.rotate(Math.sin(item.rot) * 0.35);
           ctx.scale(1.42, 1.42);
+          if (st.rhythmMode) {
+            ctx.shadowColor = 'rgba(190, 242, 100, 0.85)';
+            ctx.shadowBlur = 10;
+          }
 
-          ctx.strokeStyle = '#84cc16';
+          ctx.strokeStyle = '#a3e635';
           ctx.lineWidth = 2.3;
           for (let s = 0; s < 5; s++) {
             const ang = (Math.PI * 2 * s) / 5 + 0.3;
@@ -1211,12 +1741,12 @@
           }
 
           const toxicGrad = ctx.createLinearGradient(-12, -16, 12, 16);
-          toxicGrad.addColorStop(0, '#9333ea');
-          toxicGrad.addColorStop(0.65, '#6b21a8');
-          toxicGrad.addColorStop(1, '#65a30d');
+          toxicGrad.addColorStop(0, '#a855f7');
+          toxicGrad.addColorStop(0.65, '#7e22ce');
+          toxicGrad.addColorStop(1, '#84cc16');
 
           ctx.fillStyle = toxicGrad;
-          ctx.strokeStyle = '#3b0764';
+          ctx.strokeStyle = st.rhythmMode ? '#bef264' : '#3b0764';
           ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.ellipse(-4, 9, 8, 6, -0.35, 0, Math.PI * 2);
@@ -1228,10 +1758,10 @@
           ctx.lineTo(2, -16);
           ctx.lineTo(13, -10);
           ctx.lineWidth = 4.8;
-          ctx.strokeStyle = '#3b0764';
+          ctx.strokeStyle = st.rhythmMode ? '#bef264' : '#3b0764';
           ctx.stroke();
           ctx.lineWidth = 2.8;
-          ctx.strokeStyle = '#a855f7';
+          ctx.strokeStyle = '#c084fc';
           ctx.stroke();
 
           ctx.strokeStyle = '#bef264';
@@ -1256,9 +1786,13 @@
         } else {
           ctx.rotate(item.rot * 0.75);
           ctx.scale(1.38, 1.38);
-          ctx.fillStyle = '#2e1065';
-          ctx.strokeStyle = '#a855f7';
-          ctx.lineWidth = 2.2;
+          if (st.rhythmMode) {
+            ctx.shadowColor = 'rgba(217, 70, 239, 0.85)';
+            ctx.shadowBlur = 10;
+          }
+          ctx.fillStyle = '#4c1d95';
+          ctx.strokeStyle = st.rhythmMode ? '#e879f9' : '#a855f7';
+          ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.moveTo(0, 0);
           ctx.arc(0, 0, 20, 0.35, Math.PI * 2 - 0.35);
@@ -1266,8 +1800,8 @@
           ctx.fill();
           ctx.stroke();
 
-          ctx.strokeStyle = '#a3e635';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#bef264';
+          ctx.lineWidth = 2.1;
           ctx.beginPath();
           ctx.moveTo(-2, -1);
           ctx.lineTo(-10, -10);
@@ -1279,7 +1813,7 @@
           ctx.lineTo(9, -12);
           ctx.stroke();
 
-          ctx.fillStyle = '#7e22ce';
+          ctx.fillStyle = '#9333ea';
           ctx.beginPath();
           ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
           ctx.fill();
@@ -1292,7 +1826,7 @@
       const blinkSkip = st.invulnTimer > 0 && Math.floor(st.invulnTimer * 16) % 2 === 0;
       if (!blinkSkip) {
         // Sombra en el suelo
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+        ctx.fillStyle = st.rhythmMode ? 'rgba(0, 0, 0, 0.42)' : 'rgba(15, 23, 42, 0.16)';
         ctx.beginPath();
         ctx.ellipse(p.x, H - 24, 28, 6, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -1341,7 +1875,7 @@
         ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
         ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'center';
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = st.rhythmMode ? '#0f172a' : '#ffffff';
         ctx.lineWidth = 4;
         ctx.strokeText(pop.text, pop.x, pop.y);
         ctx.fillStyle = pop.color;
@@ -1350,7 +1884,7 @@
       ctx.globalAlpha = 1;
 
       if (st.invulnTimer > 0.72) {
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.2)';
         ctx.fillRect(0, 0, W, H);
       }
 
