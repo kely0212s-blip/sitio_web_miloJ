@@ -95,7 +95,13 @@
 
       this.progress = loadProgress();
       this.screen = 'menu'; // 'menu' | 'catch' | 'trivia'
-      this.resetConfirmPending = false;
+
+      // Audio independiente del juego (no interfiere con MiloPlayer)
+      this.selectedGameMusicId = '';
+      this.gameAudio = new Audio();
+      this.gameAudio.loop = true;
+      this.gameAudio.volume = 0.72;
+      this.gameAudio.preload = 'metadata';
 
       // Estado Atrapa Notas
       this.catchState = null;
@@ -168,8 +174,12 @@
       document.addEventListener('soundMuteChanged', () => this._updateSfxButtons());
 
       document.addEventListener('tabChanged', e => {
-        if (e.detail?.tab !== 'juegos' && this.catchState && this.catchState.running && !this.catchState.paused) {
-          this._pauseCatchGame(true);
+        if (e.detail?.tab !== 'juegos') {
+          if (this.catchState && this.catchState.running && !this.catchState.paused) {
+            this._pauseCatchGame(true);
+          } else {
+            this._stopGameMusic();
+          }
         }
       });
 
@@ -207,12 +217,89 @@
       this.root.innerHTML = `
         <div class="arcade-header">
           <div class="section-sticker-badge">✦ ZONA ARCADE · 100% SIN INTERNET ✦</div>
-          <h2>Juegos &amp; Arcade Milo J</h2>
-          <p>Juega sin pausar tu música · Progreso guardado en este dispositivo</p>
+          <h2>Juegos &amp; Arcade Milo&nbsp;J</h2>
+          <p>Juega sin pausar tu música</p>
         </div>
         <div id="arcadeStage" class="arcade-stage"></div>
       `;
       this.stage = this.root.querySelector('#arcadeStage');
+    }
+
+    _getPlayableGameSongs() {
+      const list = window.SONGS_DATA || [];
+      return list.filter(s => s && s.audioUrl);
+    }
+
+    _buildMusicSelectHTML() {
+      const songs = this._getPlayableGameSongs();
+      const optionsHTML = songs.map(s => {
+        const selected = this.selectedGameMusicId === s.id ? 'selected' : '';
+        return `<option value="${s.id}" ${selected}>🎵 ${s.title} — ${s.album}</option>`;
+      }).join('');
+      return `
+        <div class="catch-music-picker">
+          <label for="catchMusicSelect" class="catch-music-label">🎧 Música del juego</label>
+          <select id="catchMusicSelect" class="catch-music-select">
+            <option value="" ${!this.selectedGameMusicId ? 'selected' : ''}>🔇 Sin música (usar mi música o jugar en silencio)</option>
+            ${optionsHTML}
+          </select>
+        </div>
+      `;
+    }
+
+    _bindMusicSelectEvents(container) {
+      const selectEl = container?.querySelector('#catchMusicSelect');
+      if (!selectEl) return;
+      selectEl.addEventListener('change', e => {
+        this.selectedGameMusicId = e.target.value || '';
+      });
+    }
+
+    _startGameMusic() {
+      if (!this.gameAudio) return;
+      if (!this.selectedGameMusicId) {
+        this._stopGameMusic();
+        return;
+      }
+      const song = this._getPlayableGameSongs().find(s => s.id === this.selectedGameMusicId);
+      if (!song || !song.audioUrl) {
+        this._stopGameMusic();
+        return;
+      }
+      try {
+        if (this.gameAudio.getAttribute('data-song-id') !== song.id) {
+          this.gameAudio.src = song.audioUrl;
+          this.gameAudio.setAttribute('data-song-id', song.id);
+        }
+        this.gameAudio.currentTime = 0;
+        this.gameAudio.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    _pauseGameMusic() {
+      try {
+        if (this.gameAudio && !this.gameAudio.paused) {
+          this.gameAudio.pause();
+        }
+      } catch (e) {}
+    }
+
+    _resumeGameMusic() {
+      if (!this.selectedGameMusicId || !this.gameAudio) return;
+      try {
+        if (this.gameAudio.src && this.gameAudio.paused) {
+          this.gameAudio.play().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    _stopGameMusic() {
+      try {
+        if (this.gameAudio) {
+          this.gameAudio.pause();
+          this.gameAudio.currentTime = 0;
+        }
+      } catch (e) {}
     }
 
     /* =================================================================
@@ -220,8 +307,8 @@
        ================================================================= */
     showMenu() {
       this._stopCatchLoop();
+      this._stopGameMusic();
       this.screen = 'menu';
-      this.resetConfirmPending = false;
       const sprite = this._getSpriteInfo();
       const p = this.progress;
 
@@ -235,7 +322,7 @@
               <span class="arcade-offline-pill">⚡ 100% Offline</span>
               <button class="btn-arcade-sfx" data-sfx-toggle></button>
             </div>
-            <h3>¡Listo pa' jugar con Mini Milo J!</h3>
+            <h3>¡Listo pa' jugar con Mini Milo&nbsp;J!</h3>
             <p>Atrapa notas musicales, suma monedas y demuestra cuánto sabes de <strong>111</strong>, <strong>166</strong> y <strong>En Dormir Sin Madrid</strong>.</p>
           </div>
         </div>
@@ -276,7 +363,7 @@
             </div>
             <div class="game-card-body">
               <h4>Atrapa Notas</h4>
-              <p>Mueve a Mini Milo J con teclado, mouse o deslizando el dedo. Atrapa notas musicales (<strong>+10 pts</strong>) y vinilos dorados (<strong>+25 pts</strong>). Esquiva notas tóxicas y discos rotos (<strong>3 vidas</strong>).</p>
+              <p>Mueve a Mini Milo&nbsp;J con teclado, mouse o deslizando el dedo. Atrapa notas musicales (<strong>+10 pts</strong>) y vinilos dorados (<strong>+25 pts</strong>). Esquiva notas tóxicas y discos rotos (<strong>3 vidas</strong>).</p>
               <div class="game-card-meta">
                 <span>🏆 Récord: <strong>${p.catch.bestScore} pts</strong></span>
                 <span>🕹️ ${p.catch.gamesPlayed} partidas</span>
@@ -296,20 +383,15 @@
               />
             </div>
             <div class="game-card-body">
-              <h4>Trivia Milo J</h4>
+              <h4>Trivia Milo&nbsp;J</h4>
               <p><strong>10 preguntas</strong> aleatorias por partida sobre sus canciones, álbumes (<em>111</em>, <em>En Dormir Sin Madrid</em>, <em>166</em>) y letras para completar con respuesta inmediata.</p>
               <div class="game-card-meta">
                 <span>🏆 Mejor: <strong>${p.trivia.bestCorrect}/10 (${p.trivia.bestScore} pts)</strong></span>
                 <span>🕹️ ${p.trivia.gamesPlayed} partidas</span>
               </div>
-              <button class="btn-play-game" id="btnStartTriviaMode">▶ Jugar Trivia Milo J</button>
+              <button class="btn-play-game" id="btnStartTriviaMode">▶ Jugar Trivia Milo&nbsp;J</button>
             </div>
           </article>
-        </div>
-
-        <div class="arcade-local-footer">
-          <span class="local-note">💾 Tu progreso se guarda solo en este dispositivo (inicia desde 0 para cada visitante).</span>
-          <button class="btn-reset-progress" id="btnResetArcadeProgress">🗑️ Reiniciar progreso</button>
         </div>
       `;
 
@@ -323,28 +405,6 @@
       this.stage.querySelector('#btnStartTriviaMode')?.addEventListener('click', () => {
         if (window.soundFX?.playPop) window.soundFX.playPop(680);
         this.openTriviaGame();
-      });
-
-      const resetBtn = this.stage.querySelector('#btnResetArcadeProgress');
-      resetBtn?.addEventListener('click', () => {
-        if (!this.resetConfirmPending) {
-          this.resetConfirmPending = true;
-          resetBtn.textContent = '⚠️ Toca otra vez para confirmar';
-          resetBtn.classList.add('confirming');
-          setTimeout(() => {
-            if (this.resetConfirmPending && resetBtn.isConnected) {
-              this.resetConfirmPending = false;
-              resetBtn.textContent = '🗑️ Reiniciar progreso';
-              resetBtn.classList.remove('confirming');
-            }
-          }, 3500);
-          return;
-        }
-        this.progress = DEFAULT_PROGRESS();
-        saveProgress(this.progress);
-        if (window.soundFX?.playPop) window.soundFX.playPop(420);
-        if (window.showToast) window.showToast('Progreso Arcade reiniciado a 0', 'info');
-        this.showMenu();
       });
     }
 
@@ -400,18 +460,19 @@
                   <span>💿 Vinilo dorado: <strong>+25 pts</strong></span>
                   <span>🧪 Nota tóxica / disco roto: <strong>-1 vida</strong></span>
                 </div>
+                ${this._buildMusicSelectHTML()}
                 <p class="catch-controls-hint">
                   PC: Flechas / A-D o mueve el mouse<br />
-                  Teléfono: Desliza el dedo o usa los botones
+                  Teléfono: Desliza o mantén pulsados los botones
                 </p>
                 <button class="btn-play-game" id="btnCatchLaunch">▶ Empezar partida</button>
               </div>
             </div>
           </div>
 
-          <div class="catch-touch-pad" aria-label="Controles táctiles">
-            <button class="touch-dir-btn" id="btnTouchLeft" aria-label="Mover a la izquierda">◀ Izquierda</button>
-            <button class="touch-dir-btn" id="btnTouchRight" aria-label="Mover a la derecha">Derecha ▶</button>
+          <div class="catch-touch-pad" id="catchTouchPad" aria-label="Controles táctiles">
+            <button type="button" class="touch-dir-btn" id="btnTouchLeft" aria-label="Mover a la izquierda">◀ Izquierda</button>
+            <button type="button" class="touch-dir-btn" id="btnTouchRight" aria-label="Mover a la derecha">Derecha ▶</button>
           </div>
         </div>
       `;
@@ -421,6 +482,7 @@
       const canvas = this.stage.querySelector('#catchGameCanvas');
       const overlay = this.stage.querySelector('#catchOverlay');
       const overlayCard = this.stage.querySelector('#catchOverlayCard');
+      const touchPad = this.stage.querySelector('#catchTouchPad');
 
       this.catchState = {
         canvas,
@@ -440,9 +502,9 @@
         lastTs: 0,
         player: {
           x: 240,
-          y: 444,
-          w: 66,
-          h: 108,
+          y: 430,
+          w: 76,
+          h: 122,
           tilt: 0,
           bounce: 0,
           pointerTargetX: null
@@ -452,10 +514,12 @@
         particles: [],
         popups: [],
         overlay,
-        overlayCard
+        overlayCard,
+        touchPad
       };
 
       this._setupCanvasHiDPI();
+      this._bindMusicSelectEvents(overlayCard);
       this._bindCatchInputs();
       this._drawCatchFrame(0);
     }
@@ -520,24 +584,43 @@
         st.player.pointerTargetX = null;
       }, { passive: true });
 
-      // Tactile buttons below canvas
+      // Botones táctiles / clic continuo solo durante partida activa
       const bindHold = (el, keyName) => {
         if (!el) return;
         const start = e => {
+          if (!st.running || st.paused) return;
           e.preventDefault();
           st.player.pointerTargetX = null;
           st.keys[keyName] = true;
+          el.classList.add('is-pressed');
+          if (el.setPointerCapture && e.pointerId !== undefined) {
+            try { el.setPointerCapture(e.pointerId); } catch (err) {}
+          }
         };
-        const end = () => { st.keys[keyName] = false; };
-        el.addEventListener('mousedown', start);
-        el.addEventListener('touchstart', start, { passive: false });
-        el.addEventListener('mouseup', end);
-        el.addEventListener('mouseleave', end);
-        el.addEventListener('touchend', end);
-        el.addEventListener('touchcancel', end);
+        const end = () => {
+          st.keys[keyName] = false;
+          el.classList.remove('is-pressed');
+        };
+        el.addEventListener('pointerdown', start);
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+        el.addEventListener('lostpointercapture', end);
+        el.addEventListener('contextmenu', e => e.preventDefault());
+        window.addEventListener('blur', end);
       };
       bindHold(this.stage.querySelector('#btnTouchLeft'), 'touchLeft');
       bindHold(this.stage.querySelector('#btnTouchRight'), 'touchRight');
+    }
+
+    _setTouchPadVisible(visible) {
+      const pad = this.catchState?.touchPad;
+      if (!pad) return;
+      pad.classList.toggle('is-active', !!visible);
+      if (!visible && this.catchState) {
+        this.catchState.keys.touchLeft = false;
+        this.catchState.keys.touchRight = false;
+        pad.querySelectorAll('.touch-dir-btn').forEach(b => b.classList.remove('is-pressed'));
+      }
     }
 
     _startCatchMatch() {
@@ -564,10 +647,12 @@
       st.lastTs = performance.now();
 
       st.overlay.classList.remove('active');
+      this._setTouchPadVisible(true);
       this._updateCatchHUD();
       const pauseBtn = this.stage.querySelector('#btnCatchPause');
       if (pauseBtn) pauseBtn.textContent = '⏸';
 
+      this._startGameMusic();
       if (window.soundFX?.playPop) window.soundFX.playPop(700);
       this._stopCatchLoop();
       const tick = ts => {
@@ -601,11 +686,13 @@
       const st = this.catchState;
       if (!st || !st.running || st.paused) return;
       st.paused = true;
+      this._pauseGameMusic();
+      this._setTouchPadVisible(false);
       const pauseBtn = this.stage.querySelector('#btnCatchPause');
       if (pauseBtn) pauseBtn.textContent = '▶';
       st.overlayCard.innerHTML = `
         <h3>Juego en pausa</h3>
-        <p class="catch-controls-hint">Tu música sigue sonando sin interrupciones.</p>
+        <p class="catch-controls-hint">Tu reproductor principal sigue sonando sin interrupciones.</p>
         <div class="overlay-actions">
           <button class="btn-play-game" id="btnCatchResume">▶ Continuar</button>
           <button class="btn-secondary-arcade" id="btnCatchQuit">← Volver al Menú</button>
@@ -623,6 +710,8 @@
       st.paused = false;
       st.lastTs = performance.now();
       st.overlay.classList.remove('active');
+      this._setTouchPadVisible(true);
+      this._resumeGameMusic();
       const pauseBtn = this.stage.querySelector('#btnCatchPause');
       if (pauseBtn) pauseBtn.textContent = '⏸';
       if (window.soundFX?.playPop) window.soundFX.playPop(620);
@@ -664,7 +753,7 @@
         type = 'vinyl';
       }
 
-      const margin = 36;
+      const margin = 44;
       const x = margin + Math.random() * (st.logicalW - margin * 2);
       const baseSpeed = type === 'vinyl' ? 225 : (type === 'toxic-note' || type === 'cracked-vinyl') ? 210 : 185;
       const vy = baseSpeed + difficulty * 235 + Math.random() * 42;
@@ -672,10 +761,10 @@
       st.items.push({
         type,
         x,
-        y: -30,
+        y: -36,
         vy,
         vx: (Math.random() - 0.5) * (24 + difficulty * 32),
-        radius: type === 'vinyl' || type === 'cracked-vinyl' ? 22 : 20,
+        radius: type === 'vinyl' || type === 'cracked-vinyl' ? 29 : 27,
         rot: Math.random() * Math.PI * 2,
         rotSpeed: (Math.random() - 0.5) * (3.2 + difficulty * 1.8),
         doubleBeam: Math.random() > 0.5
@@ -839,6 +928,8 @@
       const st = this.catchState;
       st.running = false;
       this._stopCatchLoop();
+      this._stopGameMusic();
+      this._setTouchPadVisible(false);
       if (window.soundFX?.playGameOver) window.soundFX.playGameOver();
 
       const prevBest = this.progress.catch.bestScore;
@@ -865,12 +956,14 @@
           <span>💿 Vinilos: <strong>${st.vinylsCaught}</strong></span>
           <span class="breakdown-inline-icon">${TROPHY_ICON_SVG(16)} Total acumulado: <strong>${this.progress.totalPoints}</strong></span>
         </div>
+        ${this._buildMusicSelectHTML()}
         <div class="overlay-actions">
           <button class="btn-play-game" id="btnCatchReplay">${REPLAY_ICON_SVG(18)}<span>Jugar de nuevo</span></button>
           <button class="btn-secondary-arcade" id="btnCatchToMenu">← Volver al Menú</button>
         </div>
       `;
       st.overlay.classList.add('active');
+      this._bindMusicSelectEvents(st.overlayCard);
       st.overlayCard.querySelector('#btnCatchReplay')?.addEventListener('click', () => this._startCatchMatch());
       st.overlayCard.querySelector('#btnCatchToMenu')?.addEventListener('click', () => this.showMenu());
     }
@@ -926,13 +1019,14 @@
       ctx.lineTo(W, H - 28);
       ctx.stroke();
 
-      // Dibujar ítems cayendo (100% transparentes sin fondos cuadrados/blancos)
+      // Dibujar ítems cayendo (100% transparentes y tamaño ampliado y llamativo)
       for (const item of st.items) {
         ctx.save();
         ctx.translate(item.x, item.y);
 
         if (item.type === 'note') {
           ctx.rotate(Math.sin(item.rot) * 0.22);
+          ctx.scale(1.42, 1.42);
           const noteGrad = ctx.createLinearGradient(-14, -18, 14, 18);
           noteGrad.addColorStop(0, '#38bdf8');
           noteGrad.addColorStop(1, '#0284c7');
@@ -943,13 +1037,12 @@
           ctx.lineCap = 'round';
 
           if (item.doubleBeam) {
-            // Doble corchea transparente
             ctx.beginPath();
             ctx.moveTo(-6, 10);
             ctx.lineTo(-6, -13);
             ctx.lineTo(11, -17);
             ctx.lineTo(11, 6);
-            ctx.lineWidth = 4.2;
+            ctx.lineWidth = 4.4;
             ctx.strokeStyle = '#0f172a';
             ctx.stroke();
 
@@ -958,24 +1051,23 @@
             ctx.lineTo(-6, -13);
             ctx.lineTo(11, -17);
             ctx.lineTo(11, 6);
-            ctx.lineWidth = 2.6;
+            ctx.lineWidth = 2.8;
             ctx.strokeStyle = '#0284c7';
             ctx.stroke();
 
             ctx.lineWidth = 2.2;
             ctx.strokeStyle = '#0f172a';
             ctx.beginPath();
-            ctx.ellipse(-10, 11, 6.5, 4.8, -0.35, 0, Math.PI * 2);
+            ctx.ellipse(-10, 11, 6.8, 5, -0.35, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
             ctx.beginPath();
-            ctx.ellipse(7, 7, 6.5, 4.8, -0.35, 0, Math.PI * 2);
+            ctx.ellipse(7, 7, 6.8, 5, -0.35, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           } else {
-            // Corchea simple transparente
             ctx.beginPath();
-            ctx.ellipse(-4, 10, 7.5, 5.5, -0.35, 0, Math.PI * 2);
+            ctx.ellipse(-4, 10, 7.8, 5.8, -0.35, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
 
@@ -983,17 +1075,17 @@
             ctx.moveTo(2, 9);
             ctx.lineTo(2, -16);
             ctx.quadraticCurveTo(14, -12, 12, -2);
-            ctx.lineWidth = 4.6;
+            ctx.lineWidth = 4.8;
             ctx.strokeStyle = '#0f172a';
             ctx.stroke();
 
-            ctx.lineWidth = 2.6;
+            ctx.lineWidth = 2.8;
             ctx.strokeStyle = '#38bdf8';
             ctx.stroke();
           }
         } else if (item.type === 'vinyl') {
           ctx.rotate(item.rot);
-          // Disco dorado circular transparente alrededor
+          ctx.scale(1.38, 1.38);
           const gold = ctx.createRadialGradient(-5, -5, 2, 0, 0, 21);
           gold.addColorStop(0, '#fef9c3');
           gold.addColorStop(0.5, '#facc15');
@@ -1024,18 +1116,16 @@
           ctx.arc(0, 0, 2.1, 0, Math.PI * 2);
           ctx.fill();
 
-          // Destello dorado
           ctx.fillStyle = '#fef08a';
           ctx.beginPath();
-          ctx.arc(-9, -9, 2.2, 0, Math.PI * 2);
+          ctx.arc(-9, -9, 2.4, 0, Math.PI * 2);
           ctx.fill();
         } else if (item.type === 'toxic-note') {
-          // Nota musical dañada/venenosa (morado + verde tóxico con burbujas y espinas)
           ctx.rotate(Math.sin(item.rot) * 0.35);
+          ctx.scale(1.42, 1.42);
 
-          // Espinas tóxicas alrededor
           ctx.strokeStyle = '#84cc16';
-          ctx.lineWidth = 2.2;
+          ctx.lineWidth = 2.3;
           for (let s = 0; s < 5; s++) {
             const ang = (Math.PI * 2 * s) / 5 + 0.3;
             ctx.beginPath();
@@ -1061,16 +1151,15 @@
           ctx.moveTo(2, 8);
           ctx.lineTo(2, -16);
           ctx.lineTo(13, -10);
-          ctx.lineWidth = 4.6;
+          ctx.lineWidth = 4.8;
           ctx.strokeStyle = '#3b0764';
           ctx.stroke();
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 2.8;
           ctx.strokeStyle = '#a855f7';
           ctx.stroke();
 
-          // Grieta verde ácida + burbujas tóxicas
           ctx.strokeStyle = '#bef264';
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 1.9;
           ctx.beginPath();
           ctx.moveTo(-8, 6);
           ctx.lineTo(-3, 9);
@@ -1089,8 +1178,8 @@
           ctx.fill();
           ctx.stroke();
         } else {
-          // Disco roto / agrietado morado-oscuro con grietas tóxicas
           ctx.rotate(item.rot * 0.75);
+          ctx.scale(1.38, 1.38);
           ctx.fillStyle = '#2e1065';
           ctx.strokeStyle = '#a855f7';
           ctx.lineWidth = 2.2;
@@ -1101,7 +1190,6 @@
           ctx.fill();
           ctx.stroke();
 
-          // Grietas verdes/moradas
           ctx.strokeStyle = '#a3e635';
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -1115,7 +1203,6 @@
           ctx.lineTo(9, -12);
           ctx.stroke();
 
-          // Centro roto
           ctx.fillStyle = '#7e22ce';
           ctx.beginPath();
           ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
@@ -1145,7 +1232,7 @@
 
         if (sprite.drawable) {
           const drawH = p.h;
-          const drawW = Math.min(82, Math.max(54, drawH * (sprite.aspectRatio || 0.58)));
+          const drawW = Math.min(92, Math.max(60, drawH * (sprite.aspectRatio || 0.58)));
 
           if (sprite.isOpaqueRect) {
             // Nunca dibujar cuadrado blanco: recortar en óvalo limpio

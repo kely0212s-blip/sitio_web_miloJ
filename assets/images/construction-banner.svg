@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" fill="none">
+  <!-- Cielo claro -->
+  <rect width="800" height="320" fill="#f8fafc"/>
+
+  <!-- Silueta sutil de edificios en el fondo -->
+  <path d="M0 245 V110 H44 V148 H84 V78 H148 V126 H192 V56 H274 V134 H326 V92 H388 V142 H448 V64 H522 V120 H576 V84 H632 V36 L658 36 L678 134 H728 V96 H800 V245 Z"
+        fill="#e6eff7"/>
+
+  <!-- Suelo celeste suave -->
+  <rect x="0" y="218" width="800" height="102" fill="#d9eaf7"/>
+
+  <!-- Sombras suaves en el suelo -->
+  <ellipse cx="400" cy="272" rx="225" ry="15" fill="#bfd7ea"/>
+  <ellipse cx="145" cy="285" rx="76" ry="9" fill="#b4cfe5"/>
+  <ellipse cx="595" cy="294" rx="72" ry="9" fill="#b4cfe5"/>
+
+  <!-- Cintas de precaución amarillas y negras cruzadas -->
+  <defs>
+    <pattern id="hazardTape" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <rect width="12" height="24" fill="#facc15"/>
+      <rect x="12" width="12" height="24" fill="#1e293b"/>
+    </pattern>
+  </defs>
+  <polygon points="0,152 800,236 800,256 0,172" fill="url(#hazardTape)"/>
+  <polygon points="0,206 800,144 800,164 0,226" fill="url(#hazardTape)"/>
+
+  <!-- Poste derecho con señales -->
+  <rect x="598" y="88" width="14" height="186" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <!-- Señal STOP -->
+  <g transform="translate(526, 118) rotate(6)">
+    <rect x="0" y="0" width="136" height="44" rx="5" fill="#ffffff" stroke="#334155" stroke-width="3.5"/>
+    <rect x="4" y="4" width="128" height="36" rx="3" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <text x="68" y="29" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-size="25" font-weight="800" letter-spacing="3" fill="#334155">STOP</text>
+  </g>
+
+  <!-- Triángulo de advertencia amarillo "!" -->
+  <g transform="translate(605, 18)">
+    <path d="M0 4 L58 98 C60 102, 57 107, 52 107 H-52 C-57 107, -60 102, -58 98 Z"
+          fill="#facc15" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M0 14 L49 97 H-49 Z" fill="none" stroke="#fef08a" stroke-width="2"/>
+    <rect x="-4" y="36" width="8" height="36" rx="4" fill="#1e293b"/>
+    <circle cx="0" cy="84" r="5" fill="#1e293b"/>
+  </g>
+
+  <!-- Barricada central de construcción -->
+  <g transform="translate(238, 72)">
+    <!-- Patas verticales -->
+    <rect x="34" y="8" width="14" height="202" rx="3" fill="#cbd5e1"/>
+    <rect x="276" y="8" width="14" height="202" rx="3" fill="#cbd5e1"/>
+
+    <!-- Franja rayada superior -->
+    <clipPath id="barTopClip">
+      <rect x="10" y="10" width="304" height="34" rx="4"/>
+    </clipPath>
+    <rect x="10" y="10" width="304" height="34" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <g clip-path="url(#barTopClip)">
+      <path d="M0 44 L36 8 H68 L32 44 Z M64 44 L100 8 H132 L96 44 Z M128 44 L164 8 H196 L160 44 Z M192 44 L228 8 H260 L224 44 Z M256 44 L292 8 H324 L288 44 Z"
+            fill="#f59e0b"/>
+    </g>
+    <!-- Luces superiores -->
+    <circle cx="42" cy="10" r="6" fill="#facc15" stroke="#1e293b" stroke-width="2.2"/>
+    <circle cx="101" cy="10" r="6" fill="#facc15" stroke="#1e293b" stroke-width="2.2"/>
+    <circle cx="162" cy="10" r="6" fill="#facc15" stroke="#1e293b" stroke-width="2.2"/>
+    <circle cx="223" cy="10" r="6" fill="#facc15" stroke="#1e293b" stroke-width="2.2"/>
+    <circle cx="282" cy="10" r="6" fill="#facc15" stroke="#1e293b" stroke-width="2.2"/>
+
+    <!-- Franja rayada inferior -->
+    <clipPath id="barBotClip">
+      <rect x="10" y="156" width="304" height="30" rx="4"/>
+    </clipPath>
+    <rect x="10" y="156" width="304" height="30" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <g clip-path="url(#barBotClip)">
+      <path d="M0 186 L34 154 H66 L32 186 Z M64 186 L98 154 H130 L96 186 Z M128 186 L162 154 H194 L160 186 Z M192 186 L226 154 H258 L224 186 Z M256 186 L290 154 H322 L288 186 Z"
+            fill="#f59e0b"/>
+    </g>
+
+    <!-- Cartel amarillo central AREA UNDER CONSTRUCTION -->
+    <rect x="10" y="54" width="304" height="92" rx="10" fill="#facc15" stroke="#1e293b" stroke-width="3.5"/>
+    <rect x="16" y="60" width="292" height="80" rx="6" fill="none" stroke="#1e293b" stroke-width="2"/>
+
+    <!-- Pictograma trabajador con pala -->
+    <g transform="translate(38, 74)">
+      <circle cx="28" cy="10" r="6" fill="#1e293b"/>
+      <path d="M22 8 H36" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M24 18 L18 36 L12 52 M24 18 L34 34 L29 52" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M6 26 L44 50" stroke="#1e293b" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M34 52 C42 40, 56 40, 64 52 Z" fill="#1e293b"/>
+    </g>
+
+    <text x="206" y="92" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-size="29" font-weight="900" fill="#1e293b">AREA</text>
+    <text x="206" y="117" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-size="25" font-weight="900" fill="#1e293b">UNDER</text>
+    <text x="206" y="133" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-size="11.5" font-weight="800" letter-spacing="1" fill="#1e293b">CONSTRUCTION</text>
+  </g>
+
+  <!-- Conos naranjas izquierda -->
+  <g transform="translate(88, 224)">
+    <ellipse cx="26" cy="48" rx="28" ry="6" fill="#ea580c"/>
+    <path d="M8 46 L21 4 C23 0, 29 0, 31 4 L44 46 Z" fill="#f97316"/>
+    <path d="M12 32 H40 L42 39 H10 Z" fill="#ffffff"/>
+    <path d="M16 18 H36 L38 24 H14 Z" fill="#ffffff"/>
+  </g>
+  <g transform="translate(128, 212)">
+    <ellipse cx="38" cy="68" rx="42" ry="8.5" fill="#ea580c"/>
+    <path d="M12 66 L31 6 C34 0, 42 0, 45 6 L64 66 Z" fill="#f97316"/>
+    <path d="M17 45 H59 L61 54 H15 Z" fill="#ffffff"/>
+    <path d="M23 25 H53 L55 33 H21 Z" fill="#ffffff"/>
+  </g>
+
+  <!-- Cono naranja derecha -->
+  <g transform="translate(558, 222)">
+    <ellipse cx="38" cy="68" rx="42" ry="8.5" fill="#ea580c"/>
+    <path d="M12 66 L31 6 C34 0, 42 0, 45 6 L64 66 Z" fill="#f97316"/>
+    <path d="M17 45 H59 L61 54 H15 Z" fill="#ffffff"/>
+    <path d="M23 25 H53 L55 33 H21 Z" fill="#ffffff"/>
+  </g>
+</svg>

@@ -55,7 +55,7 @@ const required = [
   'assets/images/milo-crown-logo.svg',
   'assets/images/mini-milo-j.svg',
   'assets/images/trivia-banner.svg',
-  'assets/images/mini-milo-construction.svg'
+  'assets/images/construction-banner.svg'
 ];
 
 const missing = required.filter(rel => !fs.existsSync(path.join(DIST, rel)));
