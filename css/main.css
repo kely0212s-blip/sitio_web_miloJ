@@ -348,10 +348,10 @@ img { max-width: 100%; display: block; }
   display: flex;
   animation: appFadeIn 0.5s ease forwards;
 }
-#appWrapper.visible.slide-entering {
+#appWrapper.visible.slide-entering .spa-views-wrapper {
   animation: appSlideReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-#appWrapper.visible.slide-done {
+#appWrapper.visible.slide-done .spa-views-wrapper {
   animation: none;
 }
 @keyframes appFadeIn {
@@ -361,6 +361,20 @@ img { max-width: 100%; display: block; }
 @keyframes appSlideReveal {
   from { opacity: 0.35; transform: translateY(48px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Desvanecimiento suave al salir por la puerta hacia el inicio */
+body.exiting-to-intro #appWrapper,
+body.exiting-to-intro #playerDock,
+body.exiting-to-intro #playerFloating,
+body.exiting-to-intro #playerExpanded {
+  animation: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.55s ease !important;
+}
+body.exiting-to-intro #introScreen.intro-entering-from-door {
+  opacity: 1 !important;
 }
 
 /* =====================================================================
@@ -460,23 +474,108 @@ img { max-width: 100%; display: block; }
   gap: 0.6rem;
 }
 
-.btn-back-intro {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--bg-sky-soft);
-  border: 1.5px solid var(--accent-blue-soft);
-  color: var(--accent-blue-dark);
+.btn-back-intro,
+.btn-exit-door {
+  position: fixed;
+  top: 18px;
+  left: 22px;
+  z-index: 3100;
+  width: 48px;
+  height: 64px;
+  padding: 0;
+  background: transparent;
+  border: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  outline: none;
 }
-.btn-back-intro:hover {
-  background: var(--accent-blue-dark);
-  color: #fff;
-  transform: translateX(-2px) scale(1.06);
-  box-shadow: 0 4px 12px var(--accent-sky-glow);
+.btn-exit-door:hover,
+.btn-exit-door:focus-visible {
+  transform: scale(1.06);
+}
+.exit-door-scene {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  perspective: 240px;
+  transform-style: preserve-3d;
+}
+.exit-door-frame-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.22));
+  transition: filter 0.28s ease;
+}
+.exit-door-leaf {
+  position: absolute;
+  left: 18.5%;
+  top: 18%;
+  width: 64%;
+  height: 74.5%;
+  transform-origin: right center;
+  transform: rotateY(0deg);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.exit-door-leaf-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.exit-door-handle {
+  transform-origin: 12px 45px;
+  transition: transform 0.22s ease;
+}
+.exit-door-sign-svg {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 68%;
+  height: auto;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.btn-exit-door:hover .exit-door-leaf,
+.btn-exit-door:focus-visible .exit-door-leaf {
+  transform: rotateY(-28deg);
+}
+.btn-exit-door:hover .exit-door-handle,
+.btn-exit-door:focus-visible .exit-door-handle {
+  transform: rotate(-10deg);
+}
+.btn-exit-door:hover .exit-door-frame-svg,
+.btn-exit-door:focus-visible .exit-door-frame-svg {
+  filter: drop-shadow(0 6px 16px rgba(56, 189, 248, 0.45));
+}
+.btn-exit-door.is-opening {
+  pointer-events: none;
+}
+.btn-exit-door.is-opening .exit-door-leaf {
+  transform: rotateY(-84deg);
+}
+.btn-exit-door.is-opening .exit-door-handle {
+  transform: rotate(-18deg);
+}
+.btn-exit-door.is-opening .exit-door-frame-svg {
+  filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.85));
+}
+
+@media (max-width: 1059px) {
+  .btn-back-intro,
+  .btn-exit-door {
+    top: 8px;
+    left: 12px;
+    width: 38px;
+    height: 50px;
+  }
+  .header-top-bar {
+    padding-left: 48px;
+  }
 }
 
 .btn-icon-round {

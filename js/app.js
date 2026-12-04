@@ -57,9 +57,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let introExitTimer = null;
+  let backToIntroTimer = null;
+  let backToIntroFadeTimer = null;
+  let isExitingToIntro = false;
 
   function isIntroActive() {
     return !!introScreen &&
+      !isExitingToIntro &&
       introScreen.style.display !== 'none' &&
       !introScreen.classList.contains('hiding') &&
       !introScreen.classList.contains('hiding-slide');
@@ -69,6 +73,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!introScreen || !appWrapper || !isIntroActive()) return;
     sessionStorage.setItem('milojIntroDone', '1');
     clearTimeout(introExitTimer);
+    clearTimeout(backToIntroTimer);
+    clearTimeout(backToIntroFadeTimer);
+    document.body.classList.remove('exiting-to-intro');
+    introScreen.classList.remove('intro-entering-from-door');
+    introScreen.style.opacity = '';
 
     if (mode === 'slide') {
       introScreen.style.transition = '';
@@ -161,21 +170,57 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  const btnExitDoor = document.getElementById('btnBackToIntro');
+
   function backToIntro(e) {
     if (e) e.preventDefault();
-    if (!introScreen || !appWrapper) return;
+    if (!introScreen || !appWrapper || isExitingToIntro) return;
+    isExitingToIntro = true;
     clearTimeout(introExitTimer);
+    clearTimeout(backToIntroTimer);
+    clearTimeout(backToIntroFadeTimer);
     sessionStorage.removeItem('milojIntroDone');
-    introScreen.classList.remove('hiding', 'hiding-slide');
-    introScreen.style.transition = '';
-    introScreen.style.transform = '';
-    introScreen.style.display = 'flex';
-    appWrapper.classList.remove('visible', 'slide-entering', 'slide-done');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (window.soundFX?.playPop) window.soundFX.playPop(460);
+
+    // Cortar toda la música (reproductor principal + minijuego) al salir al inicio
+    window.miloArcade?.stopAllForIntroExit?.(false);
+    window.miloPlayer?.pause?.();
+
+    // Animar apertura de la puerta EXIT
+    if (btnExitDoor) {
+      btnExitDoor.classList.remove('is-opening');
+      void btnExitDoor.offsetWidth;
+      btnExitDoor.classList.add('is-opening');
+    }
+    if (window.soundFX?.playFlip) window.soundFX.playFlip();
+    else if (window.soundFX?.playPop) window.soundFX.playPop(460);
+
+    // Desvanecer toda la interfaz mientras aparece suavemente la portada de inicio
+    backToIntroFadeTimer = setTimeout(() => {
+      introScreen.classList.remove('hiding', 'hiding-slide', 'intro-entering-from-door');
+      introScreen.style.transition = '';
+      introScreen.style.transform = '';
+      introScreen.style.opacity = '0';
+      introScreen.style.display = 'flex';
+      void introScreen.offsetHeight;
+
+      document.body.classList.add('exiting-to-intro');
+      introScreen.classList.add('intro-entering-from-door');
+    }, 260);
+
+    backToIntroTimer = setTimeout(() => {
+      appWrapper.classList.remove('visible', 'slide-entering', 'slide-done');
+      document.body.classList.remove('exiting-to-intro');
+      introScreen.classList.remove('intro-entering-from-door');
+      introScreen.style.opacity = '';
+      btnExitDoor?.classList.remove('is-opening');
+      window.miloPlayer?.stopForIntro?.();
+      window.miloArcade?.stopAllForIntroExit?.(true);
+      window.scrollTo(0, 0);
+      isExitingToIntro = false;
+    }, 840);
   }
 
-  document.getElementById('btnBackToIntro')?.addEventListener('click', backToIntro);
+  btnExitDoor?.addEventListener('click', backToIntro);
   document.getElementById('btnBackToIntroLogo')?.addEventListener('click', backToIntro);
 
   if (sessionStorage.getItem('milojIntroDone') === '1') {

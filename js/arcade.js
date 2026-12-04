@@ -784,6 +784,16 @@
       } catch (e) {}
     }
 
+    stopAllForIntroExit(resetView = false) {
+      this._mainPlayerPausedByGame = false;
+      this._stopCatchLoop();
+      this._stopTriviaTimer();
+      this._stopGameMusic();
+      if (resetView) {
+        this.showMenu();
+      }
+    }
+
     /* =================================================================
        PANTALLA 1: MENÚ PRINCIPAL DEL ARCADE
        ================================================================= */

@@ -1111,6 +1111,29 @@ class MiloPlayer {
     this._loadTrack(index, autoPlay);
   }
 
+  stopForIntro() {
+    this.pause();
+    this.time = 0;
+    this.activeLyricIdx = -1;
+    if (this.usingLocalAudio && this.audioEl) {
+      try { this.audioEl.currentTime = 0; } catch (e) {}
+    } else if (this.ytReady && this.ytPlayer) {
+      try {
+        this.ytPlayer.stopVideo();
+      } catch (e) {}
+    }
+    this.hasStarted = false;
+    this.setMode('dock');
+    if (this.dock) {
+      this.dock.classList.add('hidden-dock');
+      this.dock.classList.remove('visible');
+    }
+    if (this.floating) this.floating.classList.remove('active');
+    if (this.expanded) this.expanded.classList.remove('active');
+    this._updateProgress();
+    document.dispatchEvent(new CustomEvent('trackChanged', { detail: { index: this.index, song: this.getSong() } }));
+  }
+
   getSong() { return this.songs[this.index]; }
   isActive(songId) { return this.songs[this.index]?.id === songId; }
 }
