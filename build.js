@@ -33,9 +33,16 @@ totalFiles += copyRecursive(path.join(ROOT, 'index.html'), path.join(DIST, 'inde
 totalFiles += copyRecursive(path.join(ROOT, 'css'), path.join(DIST, 'css'));
 totalFiles += copyRecursive(path.join(ROOT, 'js'), path.join(DIST, 'js'));
 totalFiles += copyRecursive(path.join(ROOT, 'assets'), path.join(DIST, 'assets'));
-
+totalFiles += copyRecursive(path.join(ROOT, 'manifest.json'), path.join(DIST, 'manifest.json'));
+totalFiles += copyRecursive(path.join(ROOT, 'service-worker.js'), path.join(DIST, 'service-worker.js'));
+totalFiles += copyRecursive(path.join(ROOT, 'icon-192.png'), path.join(DIST, 'icon-192.png'));
+totalFiles += copyRecursive(path.join(ROOT, 'icon-512.png'), path.join(DIST, 'icon-512.png'));
 // Verificar que los archivos críticos existan dentro de dist/
 const required = [
+  'manifest.json',
+  'service-worker.js', 
+  'icon-192.png',
+  'icon-512.png',
   'index.html',
   'css/main.css',
   'css/cursor.css',
@@ -57,7 +64,6 @@ const required = [
   'assets/images/trivia-banner.svg',
   'assets/images/construction-banner.svg'
 ];
-
 const missing = required.filter(rel => !fs.existsSync(path.join(DIST, rel)));
 if (missing.length > 0) {
   console.error('Error en build: faltan archivos críticos en dist/:', missing);
